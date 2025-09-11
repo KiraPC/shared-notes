@@ -125,15 +125,49 @@ services:
     volumes:
       - ./frontend:/app
       - /app/node_modules
+    depends_on:
+      - auth-service
+      - notes-service
     networks:
       - sharednotes-network
+
+  # OpenSearch for search and analytics
+  opensearch:
+    image: opensearchproject/opensearch:2.11.0
+    container_name: sharednotes-opensearch-dev
+    environment:
+      - cluster.name=sharednotes-cluster
+      - node.name=sharednotes-node
+      - discovery.type=single-node
+      - bootstrap.memory_lock=true
+      - "OPENSEARCH_JAVA_OPTS=-Xms512m -Xmx512m"
+      - "DISABLE_INSTALL_DEMO_CONFIG=true"
+      - "DISABLE_SECURITY_PLUGIN=true"
+    ulimits:
+      memlock:
+        soft: -1
+        hard: -1
+    volumes:
+      - ./volumes/opensearch:/usr/share/opensearch/data
+    ports:
+      - "9200:9200"
+      - "9300:9300"
+    networks:
+      - sharednotes-network
+
+  # OpenSearch Dashboards for visualization
+  opensearch-dashboards:
+    image: opensearchproject/opensearch-dashboards:2.11.0
+    container_name: sharednotes-dashboards-dev
+    ports:
+      - "5601:5601"
+    environment:
+      - 'OPENSEARCH_HOSTS=["http://opensearch:9200"]'
+      - "DISABLE_SECURITY_DASHBOARDS_PLUGIN=true"
     depends_on:
-      auth-service:
-        condition: service_healthy
-      notes-service:
-        condition: service_healthy
-    restart: unless-stopped
-    command: npm run dev -- --host 0.0.0.0 --port 5173
+      - opensearch
+    networks:
+      - sharednotes-network
 
 networks:
   sharednotes-network:

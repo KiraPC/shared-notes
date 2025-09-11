@@ -1,5 +1,5 @@
 """
-Notes Service - FastAPI Main Application
+Notes Service - FastAPI Main Ap    # Create database triggers
 Microservice for shared notes management
 """
 
@@ -12,7 +12,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.core.config import settings
 from app.core.database import engine, Base
-from app.routers import health, notes, shares
+from app.routers import health, notes, shares, search
 from app.events import TriggerService, NotesEventListener
 
 # Configure logging
@@ -35,11 +35,11 @@ async def lifespan(app: FastAPI):
     
     # Create database triggers
     try:
-        await TriggerService.create_notes_trigger()
+        await TriggerService.create_all_triggers()
         logger.info("✅ Database triggers created")
     except Exception as e:
-        logger.warning(f"⚠️  Failed to create triggers: {e}")
-    
+        logger.error(f"❌ Failed to create triggers: {e}")
+
     # Start event listener
     try:
         event_listener = NotesEventListener()
@@ -87,6 +87,7 @@ app.add_middleware(
 app.include_router(health.router, prefix="/health", tags=["Health"])
 app.include_router(notes.router, prefix="/api/v1/notes", tags=["Notes"])
 app.include_router(shares.router, prefix="/api/v1/notes", tags=["Shares"])
+app.include_router(search.router, prefix="/api/v1/search", tags=["Search"])
 
 @app.get("/", include_in_schema=False)
 async def root():

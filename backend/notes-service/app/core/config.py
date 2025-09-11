@@ -18,6 +18,10 @@ class Settings(BaseSettings):
     # Auth Service
     AUTH_SERVICE_URL: str = "http://auth-service:8001"
     
+    # OpenSearch
+    OPENSEARCH_HOST: str = "opensearch"
+    OPENSEARCH_PORT: int = 9200
+    
     # Application Settings
     DEBUG: bool = True
     APP_NAME: str = "Notes Service"

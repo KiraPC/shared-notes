@@ -54,12 +54,8 @@ export async function authenticatedFetch(
 	fetch?: typeof globalThis.fetch
 ): Promise<Response> {
 	const fetchFn = fetch || globalThis.fetch;
-	
-	// Check for access token
+
 	const accessToken = cookies?.get('accessToken');
-	if (!accessToken) {
-		throw new Error('No access token available');
-	}
 
 	// Prepare headers
 	const headers = {
