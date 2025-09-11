@@ -26,6 +26,7 @@ class Settings(BaseSettings):
     DEBUG: bool = True
     APP_NAME: str = "Notes Service"
     VERSION: str = "1.0.0"
+    LOG_LEVEL: str = "INFO"
     
     # CORS
     ALLOWED_HOSTS: List[str] = ["*"]

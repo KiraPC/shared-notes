@@ -1,8 +1,8 @@
 services:
   # PostgreSQL Database
-  postgres:
+  postgres-users:
     image: postgres:15-alpine
-    container_name: sharednotes-postgres-dev
+    container_name: sharednotes-postgres-users-dev
     environment:
       POSTGRES_DB: sharednotes_auth
       POSTGRES_USER: postgres
@@ -11,7 +11,7 @@ services:
     ports:
       - "5432:5432"
     volumes:
-      - ./volumes/postgres:/var/lib/postgresql
+      - ./volumes/postgres-users:/var/lib/postgresql/data
     networks:
       - sharednotes-network
     healthcheck:
@@ -52,7 +52,7 @@ services:
     ports:
       - "8001:8001"
     environment:
-      - DATABASE_URL=postgresql+psycopg://postgres:password@postgres:5432/sharednotes_auth
+      - DATABASE_URL=postgresql+psycopg://postgres:password@postgres-users:5432/sharednotes_auth
       - DEBUG=true
       - SECRET_KEY=dev-secret-key-change-in-production
       - ALLOWED_HOSTS=["*"]
@@ -61,7 +61,7 @@ services:
     networks:
       - sharednotes-network
     depends_on:
-      postgres:
+      postgres-users:
         condition: service_healthy
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8001/health/"]

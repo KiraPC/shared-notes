@@ -1,10 +1,9 @@
 """
-Notes Service - FastAPI Main Ap    # Create database triggers
+Notes Service - FastAPI Main App
 Microservice for shared notes management
 """
 
 import asyncio
-import logging
 from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.responses import RedirectResponse
@@ -12,12 +11,14 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.core.config import settings
 from app.core.database import engine, Base
+from app.core.logging import setup_logging, get_logger
+from app.middleware.logging import RequestLoggingMiddleware
 from app.routers import health, notes, shares, search
 from app.events import TriggerService, NotesEventListener
 
-# Configure logging
-logging.basicConfig(level=logging.INFO)
-logger = logging.getLogger(__name__)
+# Setup JSON logging
+setup_logging(settings.LOG_LEVEL)
+logger = get_logger(__name__)
 
 # Global event listener instance
 event_listener = None
@@ -28,7 +29,10 @@ async def lifespan(app: FastAPI):
     global event_listener
     
     # Startup
-    logger.info("🚀 Starting Notes Service...")
+    logger.info("Notes Service starting up", extra={
+        "service": "notes-service", 
+        "version": settings.VERSION
+    })
     
     # Initialize database
     init_db()
@@ -36,33 +40,34 @@ async def lifespan(app: FastAPI):
     # Create database triggers
     try:
         await TriggerService.create_all_triggers()
-        logger.info("✅ Database triggers created")
+        logger.info("Database triggers created successfully")
     except Exception as e:
-        logger.error(f"❌ Failed to create triggers: {e}")
+        logger.error("Failed to create database triggers", extra={"error": str(e)})
 
     # Start event listener
     try:
         event_listener = NotesEventListener()
         asyncio.create_task(event_listener.start_listening())
-        logger.info("✅ Event listener started")
+        logger.info("Event listener started successfully")
     except Exception as e:
-        logger.warning(f"⚠️  Failed to start event listener: {e}")
+        logger.warning("Failed to start event listener", extra={"error": str(e)})
     
     yield
     
     # Shutdown
-    logger.info("🛑 Shutting down Notes Service...")
+    logger.info("Notes Service shutting down")
     
     # Stop event listener
     if event_listener:
         event_listener.stop()
-        logger.info("🛑 Event listener stopped")
+        logger.info("Event listener stopped")
         
 # Create database tables
 def init_db():
     """Initialize database by creating all tables"""
+    logger.info("Initializing database tables")
     Base.metadata.create_all(bind=engine)
-    logger.info("✅ Database tables created")
+    logger.info("Database tables created successfully")
 
 # Initialize FastAPI app
 app = FastAPI(
@@ -74,6 +79,11 @@ app = FastAPI(
     lifespan=lifespan
 )
 
+logger.info("Notes Service initializing", extra={
+    "service": "notes-service",
+    "version": settings.VERSION
+})
+
 # CORS Middleware
 app.add_middleware(
     CORSMiddleware,
@@ -83,11 +93,16 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+# Request Logging Middleware
+app.add_middleware(RequestLoggingMiddleware)
+
 # Include routers
 app.include_router(health.router, prefix="/health", tags=["Health"])
 app.include_router(notes.router, prefix="/api/v1/notes", tags=["Notes"])
 app.include_router(shares.router, prefix="/api/v1/notes", tags=["Shares"])
 app.include_router(search.router, prefix="/api/v1/search", tags=["Search"])
+
+logger.info("API routes registered successfully")
 
 @app.get("/", include_in_schema=False)
 async def root():
@@ -96,6 +111,12 @@ async def root():
 
 if __name__ == "__main__":
     import uvicorn
+    
+    logger.info("Starting notes service via uvicorn", extra={
+        "host": "0.0.0.0",
+        "port": 8002,
+        "debug": settings.DEBUG
+    })
     
     # Start server
     uvicorn.run(

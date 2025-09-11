@@ -14,6 +14,7 @@ import type {
 	CookieInterface
 } from './types';
 import { env } from '$env/dynamic/public';
+import { logApiCall, logError, logSecurityEvent } from '$lib/utils/logger';
 
 // Constants
 const AUTH_API_URL = env.PUBLIC_AUTH_API_URL || 'http://localhost:8001/api/v1';
@@ -21,24 +22,60 @@ const AUTH_API_URL = env.PUBLIC_AUTH_API_URL || 'http://localhost:8001/api/v1';
 /**
  * Helper function to handle API responses with proper typing
  */
-export async function handleApiResponse<T>(response: Response): Promise<ApiResponse<T>> {
+export async function handleApiResponse<T>(
+	response: Response, 
+	endpoint?: string, 
+	method?: string,
+	startTime?: number
+): Promise<ApiResponse<T>> {
 	const status = response.status;
+	const responseTime = startTime ? Date.now() - startTime : undefined;
+	
+	// Log API response timing
+	if (endpoint && method) {
+		logApiCall(endpoint, method, responseTime, status);
+	}
 	
 	try {
 		const responseData = await response.json();
 		
 		if (!response.ok) {
 			const error = responseData as ApiError;
+			const errorMessage = error.detail || error.message || 'Request failed';
+			
+			// Log API errors
+			if (endpoint) {
+				logError(new Error(`API Error: ${errorMessage}`), {
+					endpoint,
+					method,
+					status,
+					response_time_ms: responseTime
+				});
+			}
+			
 			return { 
-				error: error.detail || error.message || 'Request failed', 
+				error: errorMessage, 
 				status 
 			};
 		}
 		
 		return { data: responseData as T, status };
-	} catch {
+	} catch (parseError) {
+		const errorMessage = 'Invalid response format';
+		
+		// Log parsing errors
+		if (endpoint) {
+			logError(parseError as Error, {
+				endpoint,
+				method,
+				status,
+				response_time_ms: responseTime,
+				error_type: 'parse_error'
+			});
+		}
+		
 		return { 
-			error: 'Invalid response format', 
+			error: errorMessage, 
 			status 
 		};
 	}
@@ -53,14 +90,39 @@ export class AuthAPI {
 		fetch?: typeof globalThis.fetch
 	): Promise<ApiResponse<LoginResponse>> {
 		const fetchFn = fetch || globalThis.fetch;
+		const startTime = Date.now();
+		const endpoint = `${AUTH_API_URL}/sessions/`;
 		
-		const response = await fetchFn(`${AUTH_API_URL}/sessions/`, {
-			method: 'POST',
-			headers: { 'Content-Type': 'application/json' },
-			body: JSON.stringify(loginData),
-		});
+		try {
+			const response = await fetchFn(endpoint, {
+				method: 'POST',
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify(loginData),
+			});
 
-		return handleApiResponse<LoginResponse>(response);
+			const result = await handleApiResponse<LoginResponse>(response, endpoint, 'POST', startTime);
+			
+			// Log security events
+			if (result.error) {
+				logSecurityEvent('login_failed', undefined, {
+					username: loginData.username,
+					error: result.error
+				});
+			} else {
+				logSecurityEvent('login_successful', String(result.data?.user.id), {
+					username: loginData.username
+				});
+			}
+			
+			return result;
+		} catch (error) {
+			logError(error as Error, {
+				endpoint,
+				method: 'POST',
+				username: loginData.username
+			});
+			throw error;
+		}
 	}
 
 	static async register(
@@ -68,14 +130,42 @@ export class AuthAPI {
 		fetch?: typeof globalThis.fetch
 	): Promise<ApiResponse<User>> {
 		const fetchFn = fetch || globalThis.fetch;
+		const startTime = Date.now();
+		const endpoint = `${AUTH_API_URL}/users/`;
 		
-		const response = await fetchFn(`${AUTH_API_URL}/users/`, {
-			method: 'POST',
-			headers: { 'Content-Type': 'application/json' },
-			body: JSON.stringify(userData),
-		});
+		try {
+			const response = await fetchFn(endpoint, {
+				method: 'POST',
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify(userData),
+			});
 
-		return handleApiResponse<User>(response);
+			const result = await handleApiResponse<User>(response, endpoint, 'POST', startTime);
+			
+			// Log security events
+			if (result.error) {
+				logSecurityEvent('registration_failed', undefined, {
+					username: userData.username,
+					email: userData.email,
+					error: result.error
+				});
+			} else {
+				logSecurityEvent('registration_successful', String(result.data?.id), {
+					username: userData.username,
+					email: userData.email
+				});
+			}
+			
+			return result;
+		} catch (error) {
+			logError(error as Error, {
+				endpoint,
+				method: 'POST',
+				username: userData.username,
+				email: userData.email
+			});
+			throw error;
+		}
 	}
 
 	static async refreshToken(

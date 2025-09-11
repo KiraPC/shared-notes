@@ -4,7 +4,6 @@ Application configuration
 
 from pydantic_settings import BaseSettings
 from typing import List
-import os
 
 class Settings(BaseSettings):
     """Application settings"""
@@ -12,6 +11,7 @@ class Settings(BaseSettings):
     # App Settings
     APP_NAME: str = "SharedNotes Auth Service"
     DEBUG: bool = False
+    LOG_LEVEL: str = "INFO"
     
     # Database
     DATABASE_URL: str = "postgresql+psycopg://postgres:password@localhost:5432/sharednotes_auth"

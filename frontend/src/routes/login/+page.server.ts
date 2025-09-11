@@ -1,6 +1,7 @@
 import type { Actions } from './$types';
 import { redirect, fail, isRedirect } from '@sveltejs/kit';
 import { AuthAPI } from '$lib/api/auth';
+import { logFormAction, logBusinessEvent, logSecurityEvent } from '$lib/utils/logger';
 
 export const actions = {
 	default: async ({ request, cookies, fetch }) => {
@@ -8,7 +9,15 @@ export const actions = {
 		const username = data.get('username') as string;
 		const password = data.get('password') as string;
 
+		// Log form submission
+		logFormAction('login', { username });
+
 		if (!username || !password) {
+			logSecurityEvent('login_validation_failed', undefined, {
+				username,
+				error: 'Missing credentials'
+			});
+			
 			return fail(400, {
 				error: 'Username and password are required',
 				username
@@ -19,6 +28,12 @@ export const actions = {
 			const result = await AuthAPI.login({ username, password }, fetch);
 
 			if (result.error) {
+				logSecurityEvent('login_failed', undefined, {
+					username,
+					error: result.error,
+					status: result.status
+				});
+				
 				return fail(result.status, {
 					error: result.error,
 					username
@@ -26,6 +41,11 @@ export const actions = {
 			}
 
 			if (!result.data) {
+				logSecurityEvent('login_invalid_response', undefined, {
+					username,
+					error: 'No data in response'
+				});
+				
 				return fail(500, {
 					error: 'Invalid response from server',
 					username
@@ -33,6 +53,12 @@ export const actions = {
 			}
 
 			const loginResponse = result.data;
+			
+			// Log successful login
+			logBusinessEvent('user_logged_in_frontend', {
+				user_id: loginResponse.user.id,
+				username: loginResponse.user.username
+			});
 			
 			// Set HTTP-only cookies for security
 			cookies.set('accessToken', loginResponse.tokens.access_token, {
