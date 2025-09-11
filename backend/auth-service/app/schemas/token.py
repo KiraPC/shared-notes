@@ -15,6 +15,7 @@ class TokenResponse(BaseModel):
     refresh_token: str = Field(..., description="JWT Refresh Token") 
     token_type: str = Field(default="bearer", description="Token type")
     expires_in: int = Field(..., description="Access token duration in seconds")
+    session_id: str = Field(..., description="Session ID for specific logout")
 
 class TokenPayload(BaseModel):
     """Schema for JWT token payload"""

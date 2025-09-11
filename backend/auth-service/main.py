@@ -12,7 +12,7 @@ from app.core.database import Base  # Removed engine import here
 from app.routers import users, sessions, tokens, health
 
 # Import models for SQLAlchemy registration
-from app.models import user, token
+from app.models import user, session
 
 # FastAPI initialization
 app = FastAPI(

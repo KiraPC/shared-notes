@@ -1,5 +1,5 @@
 """
-Service for refresh tokens management
+Service for session management
 """
 
 import uuid
@@ -9,11 +9,11 @@ from typing import Optional
 from sqlalchemy.orm import Session as DBSession
 
 from app.models.user import User
-from app.models.token import RefreshToken
+from app.models.session import Session as SessionModel
 from app.core.config import settings
 
-class RefreshTokenService:
-    """Service for refresh tokens management"""
+class SessionService:
+    """Service for user sessions management"""
     
     def __init__(self, db: DBSession):
         self.db = db
@@ -24,14 +24,14 @@ class RefreshTokenService:
         token_value: str,
         ip_address: Optional[str] = None,
         user_agent: Optional[str] = None
-    ) -> RefreshToken:
+    ) -> SessionModel:
         """Create a new refresh token in database"""
         
         token_id = str(uuid.uuid4())
         token_hash = self._hash_token(token_value)
         expires_at = datetime.utcnow() + timedelta(days=settings.REFRESH_TOKEN_EXPIRE_DAYS)
         
-        db_token = RefreshToken(
+        db_token = SessionModel(
             id=token_id,
             user_id=user.id,
             token_hash=token_hash,
@@ -46,15 +46,15 @@ class RefreshTokenService:
         
         return db_token
     
-    def verify_refresh_token(self, token_value: str) -> Optional[RefreshToken]:
+    def verify_refresh_token(self, token_value: str) -> Optional[SessionModel]:
         """Verify if a refresh token is valid"""
         
         token_hash = self._hash_token(token_value)
         
-        db_token = self.db.query(RefreshToken).filter(
-            RefreshToken.token_hash == token_hash,
-            RefreshToken.is_active == True,
-            RefreshToken.expires_at > datetime.utcnow()
+        db_token = self.db.query(SessionModel).filter(
+            SessionModel.token_hash == token_hash,
+            SessionModel.is_active == True,
+            SessionModel.expires_at > datetime.utcnow()
         ).first()
         
         return db_token
@@ -64,8 +64,23 @@ class RefreshTokenService:
         
         token_hash = self._hash_token(token_value)
         
-        db_token = self.db.query(RefreshToken).filter(
-            RefreshToken.token_hash == token_hash
+        db_token = self.db.query(SessionModel).filter(
+            SessionModel.token_hash == token_hash
+        ).first()
+        
+        if db_token:
+            db_token.is_active = False
+            self.db.commit()
+            return True
+        
+        return False
+    
+    def invalidate_refresh_token_by_id(self, token_id: str) -> bool:
+        """Invalidate a refresh token by its ID"""
+        
+        db_token = self.db.query(SessionModel).filter(
+            SessionModel.id == token_id,
+            SessionModel.is_active == True
         ).first()
         
         if db_token:
@@ -78,9 +93,9 @@ class RefreshTokenService:
     def invalidate_all_user_tokens(self, user_id: int) -> int:
         """Invalidate all refresh tokens for a user"""
         
-        tokens = self.db.query(RefreshToken).filter(
-            RefreshToken.user_id == user_id,
-            RefreshToken.is_active == True
+        tokens = self.db.query(SessionModel).filter(
+            SessionModel.user_id == user_id,
+            SessionModel.is_active == True
         ).all()
         
         count = 0
@@ -94,8 +109,8 @@ class RefreshTokenService:
     def cleanup_expired_tokens(self) -> int:
         """Clean up expired refresh tokens from database"""
         
-        expired_tokens = self.db.query(RefreshToken).filter(
-            RefreshToken.expires_at < datetime.utcnow()
+        expired_tokens = self.db.query(SessionModel).filter(
+            SessionModel.expires_at < datetime.utcnow()
         ).all()
         
         count = 0
@@ -106,13 +121,13 @@ class RefreshTokenService:
         self.db.commit()
         return count
     
-    def get_user_active_tokens(self, user_id: int) -> list[RefreshToken]:
+    def get_user_active_tokens(self, user_id: int) -> list[SessionModel]:
         """Get all active tokens for a user"""
         
-        return self.db.query(RefreshToken).filter(
-            RefreshToken.user_id == user_id,
-            RefreshToken.is_active == True,
-            RefreshToken.expires_at > datetime.utcnow()
+        return self.db.query(SessionModel).filter(
+            SessionModel.user_id == user_id,
+            SessionModel.is_active == True,
+            SessionModel.expires_at > datetime.utcnow()
         ).all()
     
     def _hash_token(self, token: str) -> str:

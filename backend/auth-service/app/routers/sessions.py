@@ -15,7 +15,7 @@ from app.schemas.token import TokenResponse
 from app.schemas.common import MessageResponse
 from app.services.user import UserService
 from app.services.jwt import JWTService
-from app.services.refresh_token import RefreshTokenService
+from app.services.session import SessionService
 from app.models.user import User
 from app.core.config import settings
 
@@ -30,9 +30,9 @@ def get_jwt_service() -> JWTService:
     """Dependency for JWTService"""
     return JWTService()
 
-def get_token_service(db: Session = Depends(get_db)) -> RefreshTokenService:
-    """Dependency for RefreshTokenService"""
-    return RefreshTokenService(db)
+def get_token_service(db: Session = Depends(get_db)) -> SessionService:
+    """Dependency for SessionService"""
+    return SessionService(db)
 
 def get_client_info(request: Request) -> tuple[str, str]:
     """Extract client information from request"""
@@ -46,7 +46,7 @@ async def create_session(
     request: Request,
     user_service: UserService = Depends(get_user_service),
     jwt_service: JWTService = Depends(get_jwt_service),
-    token_service: RefreshTokenService = Depends(get_token_service)
+    token_service: SessionService = Depends(get_token_service)
 ):
     """Create a new session (LOGIN)"""
     
@@ -85,6 +85,7 @@ async def create_session(
             tokens=TokenResponse(
                 access_token=access_token,
                 refresh_token=refresh_token,
+                session_id=db_token.id,
                 expires_in=settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60
             )
         )
@@ -98,7 +99,7 @@ async def create_session(
 @router.delete("/", response_model=MessageResponse)
 async def delete_all_sessions(
     current_user: User = Depends(get_current_user),
-    token_service: RefreshTokenService = Depends(get_token_service)
+    token_service: SessionService = Depends(get_token_service)
 ):
     """Delete all user sessions (COMPLETE LOGOUT)"""
     
@@ -110,27 +111,22 @@ async def delete_all_sessions(
 async def delete_session_by_id(
     session_id: str,
     current_user: User = Depends(get_current_user),
-    token_service: RefreshTokenService = Depends(get_token_service)
+    token_service: SessionService = Depends(get_token_service)
 ):
     """Delete a specific session"""
     
     # Verify that session belongs to current user
     user_tokens = token_service.get_user_active_tokens(current_user.id)
-    session_token = None
+    session_found = any(token.id == session_id for token in user_tokens)
     
-    for token in user_tokens:
-        if token.id == session_id:
-            session_token = token
-            break
-    
-    if not session_token:
+    if not session_found:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Session not found or doesn't belong to user"
         )
     
-    # Invalidate specific session
-    success = token_service.invalidate_refresh_token(session_token.token_hash)
+    # Invalidate specific session by ID
+    success = token_service.invalidate_refresh_token_by_id(session_id)
     
     if success:
         return MessageResponse(message="Session terminated successfully")
@@ -143,7 +139,7 @@ async def delete_session_by_id(
 @router.get("/", response_model=List[dict])
 async def list_sessions(
     current_user: User = Depends(get_current_user),
-    token_service: RefreshTokenService = Depends(get_token_service)
+    token_service: SessionService = Depends(get_token_service)
 ):
     """List all active user sessions"""
     

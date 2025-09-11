@@ -121,6 +121,33 @@ export class AuthAPI {
 		return handleApiResponse<{ message: string }>(response);
 	}
 
+	static async logoutSession(
+		sessionId: string,
+		cookiesOrToken: CookieInterface | string, 
+		fetch?: typeof globalThis.fetch
+	): Promise<ApiResponse<{ message: string }>> {
+		const fetchFn = fetch || globalThis.fetch;
+		
+		// If it's a cookies object, extract the token
+		let accessToken: string;
+		if (typeof cookiesOrToken === 'string') {
+			accessToken = cookiesOrToken;
+		} else {
+			// cookiesOrToken is a Cookies object
+			accessToken = cookiesOrToken.get('accessToken') || '';
+		}
+		
+		const response = await fetchFn(`${AUTH_API_URL}/sessions/${sessionId}`, {
+			method: 'DELETE',
+			headers: { 
+				'Authorization': `Bearer ${accessToken}`,
+				'Content-Type': 'application/json' 
+			},
+		});
+
+		return handleApiResponse<{ message: string }>(response);
+	}
+
 	static async getCurrentUser(
 		accessToken: string, 
 		fetch?: typeof globalThis.fetch

@@ -51,6 +51,15 @@ export const actions = {
 				sameSite: 'strict'
 			});
 
+			// Save session ID for specific logout
+			cookies.set('sessionId', loginResponse.tokens.session_id, {
+				path: '/',
+				maxAge: 60 * 60 * 24 * 7, // 7 days
+				httpOnly: true,
+				secure: false, // In production: true with HTTPS
+				sameSite: 'strict'
+			});
+
 			// Optionally, save user info in client-accessible cookie
 			cookies.set('user', JSON.stringify(loginResponse.user), {
 				path: '/',

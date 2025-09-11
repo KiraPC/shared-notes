@@ -10,7 +10,7 @@ from app.core.security import get_current_user
 from app.schemas.user import UserRegister, UserResponse, UserUpdate
 from app.schemas.common import MessageResponse
 from app.services.user import UserService
-from app.services.refresh_token import RefreshTokenService
+from app.services.session import SessionService
 from app.models.user import User
 
 router = APIRouter()
@@ -19,9 +19,9 @@ def get_user_service(db: Session = Depends(get_db)) -> UserService:
     """Dependency for UserService"""
     return UserService(db)
 
-def get_token_service(db: Session = Depends(get_db)) -> RefreshTokenService:
-    """Dependency for RefreshTokenService"""
-    return RefreshTokenService(db)
+def get_token_service(db: Session = Depends(get_db)) -> SessionService:
+    """Dependency for SessionService"""
+    return SessionService(db)
 
 @router.post("/", response_model=UserResponse, status_code=status.HTTP_201_CREATED)
 async def create_user(
@@ -96,7 +96,7 @@ async def update_user(
     user_update: UserUpdate,
     current_user: User = Depends(get_current_user),
     user_service: UserService = Depends(get_user_service),
-    token_service: RefreshTokenService = Depends(get_token_service)
+    token_service: SessionService = Depends(get_token_service)
 ):
     """
     Update user
@@ -157,7 +157,7 @@ async def delete_user(
     user_id: int,
     current_user: User = Depends(get_current_user),
     user_service: UserService = Depends(get_user_service),
-    token_service: RefreshTokenService = Depends(get_token_service)
+    token_service: SessionService = Depends(get_token_service)
 ):
     """
     Deactivate user account
