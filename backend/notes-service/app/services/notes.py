@@ -3,10 +3,11 @@ Service for note management
 """
 
 from typing import List, Optional
-from sqlalchemy.orm import Session
-from sqlalchemy import func
+from sqlalchemy.orm import Session, joinedload
+from sqlalchemy import func, and_
 
 from app.models.note import Note, NoteShare
+from app.models.tag import Tag
 from app.schemas.note import NoteCreate, NoteUpdate
 from app.schemas.user import CurrentUser
 
@@ -24,6 +25,11 @@ class NotesService:
             owner_id=owner.id,
             owner_username=owner.username
         )
+        
+        # Add tags if provided
+        if note_data.tag_names:
+            tags = self._get_or_create_tags(note_data.tag_names, owner.id)
+            db_note.tags = tags
         
         self.db.add(db_note)
         self.db.commit()
@@ -79,6 +85,11 @@ class NotesService:
         if note_data.content is not None:
             note.content = note_data.content
         
+        # Update tags if provided
+        if note_data.tag_names is not None:
+            tags = self._get_or_create_tags(note_data.tag_names, current_user.id)
+            note.tags = tags
+        
         self.db.commit()
         self.db.refresh(note)
         return note
@@ -100,8 +111,8 @@ class NotesService:
         self.db.commit()
         return True
     
-    def get_user_notes(self, current_user: CurrentUser) -> List[Note]:
-        """Get all notes created by user with share information"""
+    def get_user_notes(self, current_user: CurrentUser, tag_names: Optional[List[str]] = None) -> List[Note]:
+        """Get all notes created by user with share information and optional tag filtering"""
         # Query notes with share count using a subquery
         share_count_subquery = (
             self.db.query(
@@ -113,20 +124,28 @@ class NotesService:
             .subquery()
         )
         
-        # Get notes with share count
-        notes_with_shares = (
+        # Base query with share count and tags
+        query = (
             self.db.query(
                 Note,
                 func.coalesce(share_count_subquery.c.share_count, 0).label('share_count')
             )
+            .options(joinedload(Note.tags))
             .outerjoin(share_count_subquery, Note.id == share_count_subquery.c.note_id)
             .filter(
                 Note.owner_id == current_user.id,
                 Note.is_deleted == False
             )
-            .order_by(Note.updated_at.desc())
-            .all()
         )
+        
+        # Apply tag filter if provided - filter directly by tag names
+        if tag_names:
+            query = query.join(Note.tags).filter(
+                Tag.name.in_(tag_names),
+                Tag.user_id == current_user.id  # Only user's own tags
+            )
+        
+        notes_with_shares = query.order_by(Note.updated_at.desc()).all()
         
         # Add share_count as attribute to Note objects
         notes = []
@@ -157,3 +176,32 @@ class NotesService:
         
         # Only owner can modify
         return note.owner_id == current_user.id
+    
+    def _get_or_create_tags(self, tag_names: List[str], user_id: int) -> List[Tag]:
+        """Get existing tags or create new ones for the user"""
+        tags = []
+        
+        for tag_name in tag_names:
+            tag_name = tag_name.strip()
+            if not tag_name:
+                continue
+                
+            # Try to find existing tag for this user
+            tag = self.db.query(Tag).filter(
+                Tag.name == tag_name,
+                Tag.user_id == user_id
+            ).first()
+            
+            # Create new tag if doesn't exist
+            if not tag:
+                tag = Tag(
+                    name=tag_name,
+                    user_id=user_id,
+                    color="#3B82F6"  # Default blue color
+                )
+                self.db.add(tag)
+                self.db.flush()  # Get the ID without committing
+            
+            tags.append(tag)
+        
+        return tags

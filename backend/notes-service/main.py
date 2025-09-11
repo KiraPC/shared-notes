@@ -13,7 +13,7 @@ from app.core.config import settings
 from app.core.database import engine, Base
 from app.core.logging import setup_logging, get_logger
 from app.middleware.logging import RequestLoggingMiddleware
-from app.routers import health, notes, shares, search
+from app.routers import health, notes, shares, search, tags
 from app.events import TriggerService, NotesEventListener
 
 # Setup JSON logging
@@ -101,6 +101,7 @@ app.include_router(health.router, prefix="/health", tags=["Health"])
 app.include_router(notes.router, prefix="/api/v1/notes", tags=["Notes"])
 app.include_router(shares.router, prefix="/api/v1/notes", tags=["Shares"])
 app.include_router(search.router, prefix="/api/v1/search", tags=["Search"])
+app.include_router(tags.router, prefix="/api/v1/tags", tags=["Tags"])
 
 logger.info("API routes registered successfully")
 

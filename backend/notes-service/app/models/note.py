@@ -6,6 +6,7 @@ from sqlalchemy import Column, String, Integer, DateTime, Boolean, ForeignKey, T
 from sqlalchemy.sql import func
 from sqlalchemy.orm import relationship
 from app.core.database import Base
+from app.models.tag import note_tags
 
 class Note(Base):
     """Note model"""
@@ -27,8 +28,9 @@ class Note(Base):
     # Flags
     is_deleted = Column(Boolean, default=False)  # Soft delete
     
-    # Relationship with Note Shares
+    # Relationships
     shares = relationship("NoteShare", back_populates="note", cascade="all, delete-orphan")
+    tags = relationship("Tag", secondary=note_tags, back_populates="notes")
     
     def __repr__(self):
         return f"<Note(id={self.id}, title='{self.title}', owner='{self.owner_username}')>"

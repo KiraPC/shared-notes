@@ -1,8 +1,9 @@
 """
-Notes Routerent
+Notes Router
 """
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from typing import List, Optional
+from fastapi import APIRouter, Depends, HTTPException, status, Query
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
@@ -47,15 +48,17 @@ async def create_note(
 
 @router.get("/", response_model=list[NoteResponse])
 async def get_my_notes(
+    tag_names: Optional[List[str]] = Query(None, description="Filter by tag names"),
     current_user: CurrentUser = Depends(get_current_user),
     notes_service: NotesService = Depends(get_notes_service)
 ):
     """
     Get only user's own notes (not shared ones)
+    Optional tag filtering by names
     """
     try:
-        # Only notes created by user
-        my_notes = notes_service.get_user_notes(current_user)
+        # Direct filtering by tag names in the service
+        my_notes = notes_service.get_user_notes(current_user, tag_names)
         my_notes_response = []
         for note in my_notes:
             response = NoteResponse.model_validate(note)
