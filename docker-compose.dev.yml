@@ -60,9 +60,17 @@ services:
       - ./backend/auth-service:/app
     networks:
       - sharednotes-network
+    logging:
+      driver: fluentd
+      options:
+        fluentd-address: localhost:24224
+        tag: docker.auth-service
+        fluentd-async: "true"
     depends_on:
       postgres-users:
         condition: service_healthy
+      fluent-bit:
+        condition: service_started
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8001/health/"]
       interval: 30s
@@ -92,11 +100,19 @@ services:
       - ./backend/notes-service:/app
     networks:
       - sharednotes-network
+    logging:
+      driver: fluentd
+      options:
+        fluentd-address: localhost:24224
+        tag: docker.notes-service
+        fluentd-async: "true"
     depends_on:
       postgres-notes:
         condition: service_healthy
       auth-service:
         condition: service_healthy
+      fluent-bit:
+        condition: service_started
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8002/health/"]
       interval: 30s
@@ -125,9 +141,16 @@ services:
     volumes:
       - ./frontend:/app
       - /app/node_modules
+    logging:
+      driver: fluentd
+      options:
+        fluentd-address: localhost:24224
+        tag: docker.frontend
+        fluentd-async: "true"
     depends_on:
       - auth-service
       - notes-service
+      - fluent-bit
     networks:
       - sharednotes-network
 
@@ -168,6 +191,22 @@ services:
       - opensearch
     networks:
       - sharednotes-network
+
+  # Fluent Bit for log collection and forwarding
+  fluent-bit:
+    image: fluent/fluent-bit:2.2.0
+    container_name: sharednotes-fluent-bit-dev
+    ports:
+      - "2020:2020"  # HTTP monitoring
+      - "24224:24224"  # Fluentd forward protocol
+    volumes:
+      - ./fluent-bit/fluent-bit.conf:/fluent-bit/etc/fluent-bit.conf
+      - ./fluent-bit/parsers.conf:/fluent-bit/etc/parsers.conf
+    depends_on:
+      - opensearch
+    networks:
+      - sharednotes-network
+    restart: unless-stopped
 
 networks:
   sharednotes-network:
