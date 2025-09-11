@@ -25,6 +25,7 @@ class NoteResponse(BaseModel):
     owner_username: str
     is_shared: bool = False  # Indicates if note is shared with current user
     can_edit: bool = True    # Indicates if user can edit the note
+    share_count: int = 0     # Number of users this note is shared with
     created_at: datetime
     updated_at: Optional[datetime]
 

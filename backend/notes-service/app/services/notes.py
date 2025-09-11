@@ -4,7 +4,7 @@ Service for note management
 
 from typing import List, Optional
 from sqlalchemy.orm import Session
-from sqlalchemy import and_, or_
+from sqlalchemy import func
 
 from app.models.note import Note, NoteShare
 from app.schemas.note import NoteCreate, NoteUpdate
@@ -101,11 +101,41 @@ class NotesService:
         return True
     
     def get_user_notes(self, current_user: CurrentUser) -> List[Note]:
-        """Get all notes created by user"""
-        return self.db.query(Note).filter(
-            Note.owner_id == current_user.id,
-            Note.is_deleted == False
-        ).order_by(Note.updated_at.desc()).all()
+        """Get all notes created by user with share information"""
+        # Query notes with share count using a subquery
+        share_count_subquery = (
+            self.db.query(
+                NoteShare.note_id,
+                func.count(NoteShare.id).label('share_count')
+            )
+            .filter(NoteShare.is_active == True)
+            .group_by(NoteShare.note_id)
+            .subquery()
+        )
+        
+        # Get notes with share count
+        notes_with_shares = (
+            self.db.query(
+                Note,
+                func.coalesce(share_count_subquery.c.share_count, 0).label('share_count')
+            )
+            .outerjoin(share_count_subquery, Note.id == share_count_subquery.c.note_id)
+            .filter(
+                Note.owner_id == current_user.id,
+                Note.is_deleted == False
+            )
+            .order_by(Note.updated_at.desc())
+            .all()
+        )
+        
+        # Add share_count as attribute to Note objects
+        notes = []
+        for note, share_count in notes_with_shares:
+            note.share_count = share_count
+            note.is_shared = share_count > 0
+            notes.append(note)
+        
+        return notes
     
     def get_shared_notes(self, current_user: CurrentUser) -> List[Note]:
         """Get all notes shared with user"""

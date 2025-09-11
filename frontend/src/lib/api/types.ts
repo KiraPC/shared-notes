@@ -93,6 +93,7 @@ export interface Note {
 	is_shared?: boolean;
 	can_edit?: boolean;
 	owner_username?: string;
+	share_count?: number;
 }
 
 export interface NoteListResponse {

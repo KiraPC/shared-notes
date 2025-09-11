@@ -5,7 +5,6 @@
 	
 	let { data, form } = $props();
 	
-	// Svelte 5 runes for state
 	let activeTab = $state('my-notes');
 	let showCreateModal = $state(false);
 	let showSearchModal = $state(false);
@@ -118,7 +117,17 @@
 								{note.content || 'No content'}
 							</p>
 							<div class="note-footer">
-								<span class="note-type">My Note</span>
+								<div class="note-footer-left">
+									<span class="note-type">My Note</span>
+									{#if note.share_count && note.share_count > 0}
+										<span class="shared-indicator" title="Shared with {note.share_count} user{note.share_count > 1 ? 's' : ''}">
+											<svg class="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
+												<path d="M15 8a3 3 0 10-2.977-2.63l-4.94 2.47a3 3 0 100 4.319l4.94 2.47a3 3 0 10.895-1.789l-4.94-2.47a3.027 3.027 0 000-.74l4.94-2.47C13.456 7.68 14.19 8 15 8z"/>
+											</svg>
+											{note.share_count}
+										</span>
+									{/if}
+								</div>
 								<svg class="note-arrow" fill="none" stroke="currentColor" viewBox="0 0 24 24">
 									<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
 								</svg>
@@ -371,6 +380,9 @@
 		color: #1f2937;
 		line-height: 1.4;
 		flex: 1;
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
 	}
 
 	.note-meta {
@@ -429,6 +441,25 @@
 		color: #059669;
 	}
 
+	.note-footer-left {
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
+	}
+
+	.shared-indicator {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.25rem;
+		background: #3b82f6;
+		color: white;
+		font-size: 0.75rem;
+		font-weight: 500;
+		padding: 0.25rem 0.5rem;
+		border-radius: 9999px;
+		flex-shrink: 0;
+	}
+
 	.note-arrow {
 		width: 1.25rem;
 		height: 1.25rem;
@@ -481,6 +512,10 @@
 
 		.note-title {
 			color: #f9fafb;
+		}
+
+		.shared-indicator {
+			background: #2563eb;
 		}
 
 		.note-content {
