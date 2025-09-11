@@ -1,5 +1,5 @@
 import { fail, isRedirect, redirect } from '@sveltejs/kit';
-import { NotesAPI } from '$lib/api/notes';
+import { NotesAPI, SharesAPI } from '$lib/api/notes';
 import type { Note } from '$lib/api/types';
 
 export const load = async ({ cookies, fetch }) => {
@@ -37,7 +37,7 @@ export const load = async ({ cookies, fetch }) => {
 };
 
 export const actions = {
-	create: async ({ request, cookies }) => {
+	create: async ({ request, cookies, fetch }) => {
 		const refreshToken = cookies.get('refreshToken');
 		if (!refreshToken) {
 			throw redirect(302, '/login');
@@ -46,13 +46,15 @@ export const actions = {
 		const data = await request.formData();
 		const title = data.get('title') as string;
 		const content = data.get('content') as string;
+		const shareWith = data.get('shareWith') as string;
 
 		// Validate title
 		if (!title?.trim()) {
 			return fail(400, {
 				error: 'Title is required',
 				title,
-				content
+				content,
+				shareWith
 			});
 		}
 
@@ -61,7 +63,8 @@ export const actions = {
 				title: title.trim(),
 				content: content?.trim() || ''
 			},
-			cookies
+			cookies,
+			fetch
 		);
 
 		// Handle API errors
@@ -73,7 +76,8 @@ export const actions = {
 			return fail(result.status, {
 				error: result.error,
 				title,
-				content
+				content,
+				shareWith
 			});
 		}
 
@@ -83,8 +87,31 @@ export const actions = {
 			return fail(500, {
 				error: 'Invalid response from server',
 				title,
-				content
+				content,
+				shareWith
 			});
+		}
+
+		// If shareWith is provided, share the note
+		if (shareWith?.trim()) {
+			const shareResult = await SharesAPI.shareNote(
+				newNote.id.toString(),
+				{
+					shared_with_username: shareWith.trim()
+				},
+				cookies,
+				fetch
+			);
+
+			// If sharing fails, we still created the note successfully
+			// but we should notify the user
+			if (shareResult.error) {
+				return {
+					success: true,
+					note: newNote,
+					warning: `Note created but sharing failed: ${shareResult.error}`
+				};
+			}
 		}
 
 		throw redirect(302, `/notes/${newNote.id}`);
