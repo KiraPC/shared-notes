@@ -213,7 +213,7 @@ You can add:
 						<div class="flex items-center space-x-4 text-sm text-gray-500 dark:text-gray-400">
 							<span>Auto-save: Off</span>
 							<span>•</span>
-							<span>Last saved: {formatDate(data.note.updated_at)}</span>
+							<span>Last saved: {formatDate(data.note.updated_at || data.note.created_at)}</span>
 						</div>
 						<div class="flex space-x-3">
 							<button 
@@ -259,7 +259,7 @@ You can add:
 								</svg>
 								<span>Created: {formatDate(data.note.created_at)}</span>
 							</div>
-							{#if data.note.updated_at !== data.note.created_at}
+							{#if data.note.updated_at && data.note.updated_at !== data.note.created_at}
 								<span class="text-gray-300 dark:text-gray-500">•</span>
 								<div class="flex items-center space-x-2">
 									<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -317,7 +317,7 @@ You can add:
 									{share.shared_with_username}
 								</p>
 								<p class="text-sm text-gray-500 dark:text-gray-400">
-									Shared on {formatDate(share.created_at)}
+									Shared on {formatDate(share.shared_at)}
 								</p>
 							</div>
 							<form method="POST" action="?/unshare" use:enhance class="ml-4">

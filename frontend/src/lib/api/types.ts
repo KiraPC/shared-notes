@@ -92,7 +92,7 @@ export interface Note {
 	updated_at: string;
 	is_shared?: boolean;
 	can_edit?: boolean;
-	owner?: User;
+	owner_username?: string;
 }
 
 export interface NoteListResponse {
@@ -110,7 +110,7 @@ export interface Share {
 	note_id: number;
 	shared_with_user_id: number;
 	shared_with_username: string;
-	created_at: string;
+	shared_at: string;
 	note?: Note;
 	shared_with_user?: User;
 }
@@ -161,4 +161,26 @@ export enum HttpStatus {
 	CONFLICT = 409,
 	UNPROCESSABLE_ENTITY = 422,
 	INTERNAL_SERVER_ERROR = 500
+}
+
+// Search Types
+export interface SearchResult {
+	id: string;
+	title: string;
+	content: string;
+	owner_id: string;
+	created_at: string;
+	updated_at: string;
+	score: number;
+	highlights: {
+		title?: string[];
+		content?: string[];
+	};
+}
+
+export interface SearchResponse {
+	query: string;
+	total: number;
+	limit: number;
+	results: SearchResult[];
 }

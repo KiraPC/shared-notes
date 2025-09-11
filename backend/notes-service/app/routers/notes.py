@@ -12,7 +12,6 @@ from app.schemas.note import (
     NoteCreate, 
     NoteUpdate, 
     NoteResponse, 
-    NotesListResponse,
     MessageResponse
 )
 from app.services.notes import NotesService

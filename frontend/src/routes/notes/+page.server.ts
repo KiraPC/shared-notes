@@ -37,7 +37,7 @@ export const load = async ({ cookies, fetch }) => {
 };
 
 export const actions = {
-	default: async ({ request, cookies }) => {
+	create: async ({ request, cookies }) => {
 		const refreshToken = cookies.get('refreshToken');
 		if (!refreshToken) {
 			throw redirect(302, '/login');
@@ -88,5 +88,46 @@ export const actions = {
 		}
 
 		throw redirect(302, `/notes/${newNote.id}`);
+	},
+
+	search: async ({ request, cookies, fetch }) => {
+		const data = await request.formData();
+		const query = data.get('query') as string;
+
+		if (!query || query.trim().length === 0) {
+			return fail(400, {
+				error: 'Search query is required',
+				query: ''
+			});
+		}
+
+		try {
+			const result = await NotesAPI.searchNotes(query.trim(), 5, cookies, fetch);
+
+			if (result.error) {
+				if (result.status === 401) {
+					throw redirect(302, '/login');
+				}
+				
+				return fail(result.status, {
+					error: result.error,
+					query
+				});
+			}
+
+			return {
+				success: true,
+				query,
+				results: result.data?.results || [],
+				total: result.data?.total || 0
+			};
+
+		} catch (err) {
+			console.error('Search error:', err);
+			return fail(500, {
+				error: 'Search service temporarily unavailable',
+				query
+			});
+		}
 	}
 };

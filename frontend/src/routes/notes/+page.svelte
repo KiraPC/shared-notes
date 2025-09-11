@@ -1,12 +1,14 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { enhance } from '$app/forms';
+	import SearchModal from '$lib/components/SearchModal.svelte';
 	
 	let { data, form } = $props();
 	
 	// Svelte 5 runes for state
 	let activeTab = $state('my-notes');
 	let showCreateModal = $state(false);
+	let showSearchModal = $state(false);
 	let newNoteTitle = $state('');
 	let newNoteContent = $state('');
 	let isCreating = $state(false);
@@ -17,6 +19,17 @@
 
 	function openNote(noteId: number) {
 		goto(`/notes/${noteId}`);
+	}
+
+	function openSearch() {
+		showSearchModal = true;
+	}
+
+	function handleSearchSelect(event: CustomEvent<{ noteId: string }>) {
+		const noteId = parseInt(event.detail.noteId);
+		if (!isNaN(noteId)) {
+			openNote(noteId);
+		}
 	}
 
 	function formatDate(dateString: string) {
@@ -84,51 +97,35 @@
 					<p class="mt-1 text-sm text-gray-500 dark:text-gray-400">Get started by creating your first note.</p>
 				</div>
 			{:else}
-				<table class="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
-					<thead class="bg-gray-50 dark:bg-gray-700">
-						<tr>
-							<th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">
-								Title
-							</th>
-							<th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">
-								Content Preview
-							</th>
-							<th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">
-								Last Updated
-							</th>
-							<th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">
-								Actions
-							</th>
-						</tr>
-					</thead>
-					<tbody class="bg-white dark:bg-gray-800 divide-y divide-gray-200 dark:divide-gray-700">
-                        {#each data.myNotes as note}
-                        <tr class="hover:bg-gray-50 dark:hover:bg-gray-700 cursor-pointer" onclick={() => openNote(note.id)}>
-                            <td class="px-6 py-4 whitespace-nowrap">
-                                <div class="text-sm font-medium text-gray-900 dark:text-white">
-										{note.title}
-									</div>
-								</td>
-								<td class="px-6 py-4">
-									<div class="text-sm text-gray-500 dark:text-gray-400 max-w-xs truncate">
-										{note.content || 'No content'}
-									</div>
-								</td>
-								<td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-gray-400">
-									{formatDate(note.updated_at)}
-								</td>
-								<td class="px-6 py-4 whitespace-nowrap text-sm font-medium">
-									<button 
-										onclick={() => openNote(note.id)}
-										class="text-blue-600 hover:text-blue-900 dark:text-blue-400 dark:hover:text-blue-300"
-									>
-										Edit
-									</button>
-								</td>
-							</tr>
-						{/each}
-					</tbody>
-				</table>
+				<!-- Notes Grid -->
+				<div class="grid gap-4 p-4">
+					{#each data.myNotes as note}
+						<button
+							class="note-card"
+							onclick={() => openNote(note.id)}
+						>
+							<div class="note-header">
+								<h3 class="note-title">
+									{note.title}
+								</h3>
+								<div class="note-meta">
+									<span class="note-date">
+										{formatDate(note.updated_at || note.created_at)}
+									</span>
+								</div>
+							</div>
+							<p class="note-content">
+								{note.content || 'No content'}
+							</p>
+							<div class="note-footer">
+								<span class="note-type">My Note</span>
+								<svg class="note-arrow" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+									<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
+								</svg>
+							</div>
+						</button>
+					{/each}
+				</div>
 			{/if}
 		</div>
 	{:else}
@@ -143,72 +140,69 @@
 					<p class="mt-1 text-sm text-gray-500 dark:text-gray-400">Notes shared with you will appear here.</p>
 				</div>
 			{:else}
-				<table class="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
-					<thead class="bg-gray-50 dark:bg-gray-700">
-						<tr>
-							<th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">
-								Title
-							</th>
-							<th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">
-								Content Preview
-							</th>
-							<th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">
-								Owner
-							</th>
-							<th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">
-								Last Updated
-							</th>
-							<th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">
-								Actions
-							</th>
-						</tr>
-					</thead>
-					<tbody class="bg-white dark:bg-gray-800 divide-y divide-gray-200 dark:divide-gray-700">
-						{#each data.sharedNotes as note}
-							<tr class="hover:bg-gray-50 dark:hover:bg-gray-700 cursor-pointer" onclick={() => openNote(note.id)}>
-								<td class="px-6 py-4 whitespace-nowrap">
-									<div class="text-sm font-medium text-gray-900 dark:text-white">
-										{note.title}
-									</div>
-								</td>
-								<td class="px-6 py-4">
-									<div class="text-sm text-gray-500 dark:text-gray-400 max-w-xs truncate">
-										{note.content || 'No content'}
-									</div>
-								</td>
-								<td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-gray-400">
-									{note.owner?.username || 'Unknown'}
-								</td>
-								<td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-gray-400">
-									{formatDate(note.updated_at)}
-								</td>
-								<td class="px-6 py-4 whitespace-nowrap text-sm font-medium">
-									<button 
-										onclick={() => openNote(note.id)}
-										class="text-blue-600 hover:text-blue-900 dark:text-blue-400 dark:hover:text-blue-300"
-									>
-										View
-									</button>
-								</td>
-							</tr>
-						{/each}
-					</tbody>
-				</table>
+				<!-- Shared Notes Grid -->
+				<div class="grid gap-4 p-4">
+					{#each data.sharedNotes as note}
+						<button
+							class="note-card"
+							onclick={() => openNote(note.id)}
+						>
+							<div class="note-header">
+								<h3 class="note-title">
+									{note.title}
+								</h3>
+								<div class="note-meta">
+									<span class="note-owner">
+										by {note.owner_username || 'Unknown'}
+									</span>
+									<span class="note-date">
+										{formatDate(note.updated_at || note.created_at)}
+									</span>
+								</div>
+							</div>
+							<p class="note-content">
+								{note.content || 'No content'}
+							</p>
+							<div class="note-footer">
+								<span class="note-type shared">Shared with me</span>
+								<svg class="note-arrow" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+									<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
+								</svg>
+							</div>
+						</button>
+					{/each}
+				</div>
 			{/if}
 		</div>
 	{/if}
 </div>
 
-<!-- Floating Action Button -->
-<button
-	onclick={() => showCreateModal = true}
-	class="fixed bottom-6 right-6 bg-blue-600 hover:bg-blue-700 text-white w-14 h-14 rounded-full shadow-lg hover:shadow-xl transition-all duration-200 flex items-center justify-center group"
-	aria-label="Create new note"
->
-	<svg class="w-6 h-6 group-hover:scale-110 transition-transform duration-200" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-		<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
-	</svg>
-</button>
+<!-- Floating Action Buttons -->
+<div class="fixed bottom-6 right-6 flex flex-col gap-4">
+	<!-- Search Button -->
+	<button
+		onclick={openSearch}
+		class="bg-gray-600 hover:bg-gray-700 text-white w-12 h-12 rounded-full shadow-lg hover:shadow-xl transition-all duration-200 flex items-center justify-center group"
+		aria-label="Search notes"
+		title="Search notes"
+	>
+		<svg class="w-5 h-5 group-hover:scale-110 transition-transform duration-200" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+			<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+		</svg>
+	</button>
+
+	<!-- Create Note Button -->
+	<button
+		onclick={() => showCreateModal = true}
+		class="bg-blue-600 hover:bg-blue-700 text-white w-14 h-14 rounded-full shadow-lg hover:shadow-xl transition-all duration-200 flex items-center justify-center group"
+		aria-label="Create new note"
+		title="Create new note"
+	>
+		<svg class="w-6 h-6 group-hover:scale-110 transition-transform duration-200" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+			<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
+		</svg>
+	</button>
+</div>
 
 <!-- Create Note Modal -->
 {#if showCreateModal}
@@ -255,6 +249,7 @@
 				
 				<form 
 					method="POST"
+					action="?/create"
 					use:enhance={() => {
 						isCreating = true;
 						return async ({ update }) => {
@@ -332,3 +327,173 @@
 		</div>
 	</div>
 {/if}
+
+<!-- Search Modal -->
+<SearchModal 
+	bind:isOpen={showSearchModal}
+	{form}
+	on:selectNote={handleSearchSelect}
+	on:close={() => showSearchModal = false}
+/>
+
+<style>
+	.note-card {
+		width: 100%;
+		text-align: left;
+		background: white;
+		border: 1px solid #e5e7eb;
+		border-radius: 12px;
+		padding: 1.5rem;
+		cursor: pointer;
+		transition: all 0.2s ease;
+		display: block;
+		box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+	}
+
+	.note-card:hover {
+		transform: translateY(-2px);
+		box-shadow: 0 8px 25px rgba(0, 0, 0, 0.1);
+		border-color: #d1d5db;
+	}
+
+	.note-header {
+		display: flex;
+		justify-content: space-between;
+		align-items: flex-start;
+		gap: 1rem;
+		margin-bottom: 0.75rem;
+	}
+
+	.note-title {
+		margin: 0;
+		font-size: 1.125rem;
+		font-weight: 600;
+		color: #1f2937;
+		line-height: 1.4;
+		flex: 1;
+	}
+
+	.note-meta {
+		display: flex;
+		flex-direction: column;
+		align-items: flex-end;
+		gap: 0.25rem;
+		flex-shrink: 0;
+	}
+
+	.note-owner {
+		font-size: 0.75rem;
+		color: #8b5cf6;
+		background: #f3f4f6;
+		padding: 0.25rem 0.5rem;
+		border-radius: 4px;
+		font-weight: 500;
+	}
+
+	.note-date {
+		font-size: 0.75rem;
+		color: #9ca3af;
+	}
+
+	.note-content {
+		margin: 0 0 1rem 0;
+		color: #4b5563;
+		line-height: 1.5;
+		font-size: 0.875rem;
+		display: -webkit-box;
+		-webkit-line-clamp: 3;
+		line-clamp: 3;
+		-webkit-box-orient: vertical;
+		overflow: hidden;
+	}
+
+	.note-footer {
+		display: flex;
+		justify-content: space-between;
+		align-items: center;
+		padding-top: 0.75rem;
+		border-top: 1px solid #f3f4f6;
+	}
+
+	.note-type {
+		font-size: 0.75rem;
+		padding: 0.25rem 0.75rem;
+		border-radius: 999px;
+		font-weight: 500;
+		background: #dbeafe;
+		color: #1d4ed8;
+	}
+
+	.note-type.shared {
+		background: #ecfdf5;
+		color: #059669;
+	}
+
+	.note-arrow {
+		width: 1.25rem;
+		height: 1.25rem;
+		color: #9ca3af;
+		transition: all 0.2s ease;
+	}
+
+	.note-card:hover .note-arrow {
+		color: #6b7280;
+		transform: translateX(4px);
+	}
+
+	/* Responsive grid */
+	.grid {
+		display: grid;
+		grid-template-columns: 1fr;
+		gap: 1rem;
+	}
+
+	@media (min-width: 640px) {
+		.grid {
+			grid-template-columns: repeat(2, 1fr);
+		}
+	}
+
+	@media (min-width: 1024px) {
+		.grid {
+			grid-template-columns: repeat(3, 1fr);
+		}
+	}
+
+	@media (min-width: 1280px) {
+		.grid {
+			grid-template-columns: repeat(4, 1fr);
+		}
+	}
+
+	/* Dark mode */
+	@media (prefers-color-scheme: dark) {
+		.note-card {
+			background: #1f2937;
+			border-color: #374151;
+			color: #f9fafb;
+		}
+
+		.note-card:hover {
+			border-color: #4b5563;
+			box-shadow: 0 8px 25px rgba(0, 0, 0, 0.3);
+		}
+
+		.note-title {
+			color: #f9fafb;
+		}
+
+		.note-content {
+			color: #d1d5db;
+		}
+
+		.note-footer {
+			border-top-color: #374151;
+		}
+
+		.note-owner {
+			background: #374151;
+			color: #a78bfa;
+		}
+	}
+</style>

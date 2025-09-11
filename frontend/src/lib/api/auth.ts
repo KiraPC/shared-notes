@@ -45,7 +45,7 @@ export async function handleApiResponse<T>(response: Response): Promise<ApiRespo
 }
 
 /**
- * Auth API functions with full typing
+ * Auth API functions
  */
 export class AuthAPI {
 	static async login(

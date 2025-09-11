@@ -11,7 +11,8 @@ import type {
 	Share, 
 	CookieInterface,
 	AuthTokens,
-	ApiError 
+	ApiError,
+	SearchResponse
 } from './types';
 import { env } from '$env/dynamic/public';
 
@@ -45,7 +46,7 @@ export async function handleApiResponse<T>(response: Response): Promise<ApiRespo
 }
 
 /**
- * Authenticated fetch with automatic token refresh using Guard Pattern
+ * Authenticated fetch with automatic token refresh
  */
 export async function authenticatedFetch(
 	url: string,
@@ -131,7 +132,7 @@ export async function authenticatedFetch(
 }
 
 /**
- * Notes API functions with Guard Pattern and Full Typing
+ * Notes API functions
  */
 export class NotesAPI {
 	static async getMyNotes(
@@ -248,6 +249,34 @@ export class NotesAPI {
 			);
 			
 			return handleApiResponse<{ message: string }>(response);
+		} catch (error) {
+			return { error: (error as Error).message, status: 500 };
+		}
+	}
+
+	/**
+	 * Search notes using OpenSearch
+	 */
+	static async searchNotes(
+		query: string,
+		limit: number = 5,
+		cookies?: CookieInterface,
+		fetch?: typeof globalThis.fetch
+	): Promise<ApiResponse<SearchResponse>> {
+		try {
+			const searchParams = new URLSearchParams({
+				q: query,
+				limit: limit.toString()
+			});
+
+			const response = await authenticatedFetch(
+				`${NOTES_API_URL}/search/?${searchParams}`,
+				{ method: 'GET' },
+				cookies,
+				fetch
+			);
+			
+			return handleApiResponse<SearchResponse>(response);
 		} catch (error) {
 			return { error: (error as Error).message, status: 500 };
 		}
