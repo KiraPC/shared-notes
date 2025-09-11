@@ -1,0 +1,35 @@
+# FastAPI e server
+fastapi==0.115.6
+uvicorn[standard]==0.32.1
+
+# Database
+sqlalchemy==2.0.36
+psycopg[binary]==3.2.3
+alembic==1.14.0
+
+# Authentication & Security
+passlib[bcrypt]==1.7.4
+bcrypt==4.2.0
+python-multipart==0.0.6
+PyJWT==2.10.1
+
+# Validation (versioni compatibili con Python 3.13)
+pydantic==2.10.4
+pydantic-settings==2.6.1
+email-validator==2.1.1
+
+# HTTP Client
+httpx==0.25.2
+
+# Logging
+loguru==0.7.2
+
+# Testing
+pytest==7.4.3
+pytest-asyncio==0.21.1
+
+# Development
+pre-commit==3.5.0
+black==23.11.0
+isort==5.12.0
+flake8==6.1.0
