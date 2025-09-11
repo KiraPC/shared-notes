@@ -1,0 +1,33 @@
+"""
+Configuration for Notes Service
+"""
+
+from pydantic_settings import BaseSettings
+from typing import List
+
+class Settings(BaseSettings):
+    """Application configuration"""
+    
+    # Database
+    DATABASE_URL: str = "postgresql+psycopg://postgres:password@localhost:5432/sharednotes_notes"
+    
+    # JWT Settings (for token verification)
+    JWT_SECRET_KEY: str = "your-super-secret-jwt-key-change-in-production"
+    JWT_ALGORITHM: str = "HS256"
+    
+    # Auth Service
+    AUTH_SERVICE_URL: str = "http://auth-service:8001"
+    
+    # Application Settings
+    DEBUG: bool = True
+    APP_NAME: str = "Notes Service"
+    VERSION: str = "1.0.0"
+    
+    # CORS
+    ALLOWED_HOSTS: List[str] = ["*"]
+    
+    class Config:
+        env_file = ".env"
+
+# Global settings instance
+settings = Settings()

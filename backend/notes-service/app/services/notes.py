@@ -1,0 +1,129 @@
+"""
+Service for note management
+"""
+
+from typing import List, Optional
+from sqlalchemy.orm import Session
+from sqlalchemy import and_, or_
+
+from app.models.note import Note, NoteShare
+from app.schemas.note import NoteCreate, NoteUpdate
+from app.schemas.user import CurrentUser
+
+class NotesService:
+    """Service for CRUD operations on notes"""
+    
+    def __init__(self, db: Session):
+        self.db = db
+    
+    def create_note(self, note_data: NoteCreate, owner: CurrentUser) -> Note:
+        """Create a new note"""
+        db_note = Note(
+            title=note_data.title,
+            content=note_data.content,
+            owner_id=owner.id,
+            owner_username=owner.username
+        )
+        
+        self.db.add(db_note)
+        self.db.commit()
+        self.db.refresh(db_note)
+        return db_note
+    
+    def get_note_by_id(self, note_id: int, current_user: CurrentUser) -> Optional[Note]:
+        """
+        Get note by ID with permission checks:
+        - Owner: can always access
+        - Shared: can access if shared with them
+        """
+        note = self.db.query(Note).filter(
+            Note.id == note_id,
+            Note.is_deleted == False
+        ).first()
+        
+        if not note:
+            return None
+        
+        # Check permissions
+        if note.owner_id == current_user.id:
+            return note  # Owner
+        
+        # Check if shared with current user
+        shared = self.db.query(NoteShare).filter(
+            NoteShare.note_id == note_id,
+            NoteShare.shared_with_user_id == current_user.id,
+            NoteShare.is_active == True
+        ).first()
+        
+        if shared:
+            return note  # Shared note
+        
+        return None  # No permission
+    
+    def update_note(self, note_id: int, note_data: NoteUpdate, current_user: CurrentUser) -> Optional[Note]:
+        """
+        Update note - only owner can modify
+        """
+        note = self.db.query(Note).filter(
+            Note.id == note_id,
+            Note.owner_id == current_user.id,  # Only owner
+            Note.is_deleted == False
+        ).first()
+        
+        if not note:
+            return None
+        
+        # Update fields if provided
+        if note_data.title is not None:
+            note.title = note_data.title
+        if note_data.content is not None:
+            note.content = note_data.content
+        
+        self.db.commit()
+        self.db.refresh(note)
+        return note
+    
+    def delete_note(self, note_id: int, current_user: CurrentUser) -> bool:
+        """
+        Delete note (soft delete) - only owner can delete
+        """
+        note = self.db.query(Note).filter(
+            Note.id == note_id,
+            Note.owner_id == current_user.id,  # Only owner
+            Note.is_deleted == False
+        ).first()
+        
+        if not note:
+            return False
+        
+        note.is_deleted = True
+        self.db.commit()
+        return True
+    
+    def get_user_notes(self, current_user: CurrentUser) -> List[Note]:
+        """Get all notes created by user"""
+        return self.db.query(Note).filter(
+            Note.owner_id == current_user.id,
+            Note.is_deleted == False
+        ).order_by(Note.updated_at.desc()).all()
+    
+    def get_shared_notes(self, current_user: CurrentUser) -> List[Note]:
+        """Get all notes shared with user"""
+        return self.db.query(Note).join(NoteShare).filter(
+            NoteShare.shared_with_user_id == current_user.id,
+            NoteShare.is_active == True,
+            Note.is_deleted == False
+        ).order_by(NoteShare.shared_at.desc()).all()
+    
+    def can_user_edit_note(self, note_id: int, current_user: CurrentUser) -> bool:
+        """Check if user can edit note - Only owner can modify"""
+        note = self.db.query(Note).filter(
+            Note.id == note_id,
+            Note.is_deleted == False
+        ).first()
+        
+        if not note:
+            return False
+        
+        # Only owner can modify
+        return note.owner_id == current_user.id
