@@ -1,0 +1,141 @@
+services:
+  # PostgreSQL Database
+  postgres:
+    image: postgres:15-alpine
+    container_name: sharednotes-postgres-dev
+    environment:
+      POSTGRES_DB: sharednotes_auth
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: password
+      POSTGRES_INITDB_ARGS: "--encoding=UTF-8"
+    ports:
+      - "5432:5432"
+    volumes:
+      - ./volumes/postgres:/var/lib/postgresql
+    networks:
+      - sharednotes-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d sharednotes_auth"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  # PostgreSQL Database for Notes Service
+  postgres-notes:
+    image: postgres:15-alpine
+    container_name: sharednotes-postgres-notes-dev
+    environment:
+      POSTGRES_DB: sharednotes_notes
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: password
+      POSTGRES_INITDB_ARGS: "--encoding=UTF-8"
+    ports:
+      - "5433:5432"
+    volumes:
+      - ./volumes/postgres-notes:/var/lib/postgresql/data
+    networks:
+      - sharednotes-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d sharednotes_notes"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  # Auth Service
+  auth-service:
+    build:
+      context: ./backend/auth-service
+      dockerfile: Dockerfile
+    container_name: sharednotes-auth-dev
+    ports:
+      - "8001:8001"
+    environment:
+      - DATABASE_URL=postgresql+psycopg://postgres:password@postgres:5432/sharednotes_auth
+      - DEBUG=true
+      - SECRET_KEY=dev-secret-key-change-in-production
+      - ALLOWED_HOSTS=["*"]
+    volumes:
+      - ./backend/auth-service:/app
+    networks:
+      - sharednotes-network
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8001/health/"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    restart: unless-stopped
+    command: >
+      sh -c "python -c 'from main import init_db; init_db()' &&
+             uvicorn main:app --host 0.0.0.0 --port 8001 --reload"
+
+  # Notes Service
+  notes-service:
+    build:
+      context: ./backend/notes-service
+      dockerfile: Dockerfile
+    container_name: sharednotes-notes-dev
+    ports:
+      - "8002:8002"
+    environment:
+      - DATABASE_URL=postgresql+psycopg://postgres:password@postgres-notes:5432/sharednotes_notes
+      - JWT_SECRET_KEY=dev-secret-key-change-in-production
+      - JWT_ALGORITHM=HS256
+      - AUTH_SERVICE_URL=http://auth-service:8001
+      - DEBUG=true
+      - ALLOWED_HOSTS=["*"]
+    volumes:
+      - ./backend/notes-service:/app
+    networks:
+      - sharednotes-network
+    depends_on:
+      postgres-notes:
+        condition: service_healthy
+      auth-service:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8002/health/"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    restart: unless-stopped
+    command: >
+      sh -c "python -c 'from main import init_db; init_db()' &&
+             uvicorn main:app --host 0.0.0.0 --port 8002 --reload"
+
+  # Frontend Application
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      target: development
+    container_name: sharednotes-frontend-dev
+    ports:
+      - "5173:5173"
+    environment:
+      - NODE_ENV=development
+      - PUBLIC_AUTH_API_URL=http://auth-service:8001/api/v1
+      - PUBLIC_NOTES_API_URL=http://notes-service:8002/api/v1
+      - VITE_APP_NAME=SharedNotes
+      - VITE_DEBUG=true
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules
+    networks:
+      - sharednotes-network
+    depends_on:
+      auth-service:
+        condition: service_healthy
+      notes-service:
+        condition: service_healthy
+    restart: unless-stopped
+    command: npm run dev -- --host 0.0.0.0 --port 5173
+
+networks:
+  sharednotes-network:
+    driver: bridge
+    name: sharednotes-dev-network
