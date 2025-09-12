@@ -8,14 +8,18 @@ Authentication and user management microservice for the SharedNotes system.
 - **Database**: PostgreSQL (user data and refresh tokens)
 - **Authentication**: JWT (JSON Web Tokens) with refresh token rotation
 - **Password Security**: bcrypt hashing
+- **Logging**: Structured JSON logging with Fluent Bit integration
+- **Monitoring**: Request/response tracking and performance metrics
 - **Documentation**: OpenAPI/Swagger auto-generated
 - **Container**: Docker ready
 
 ## 📁 Project Structure
 
+```text
 auth-service/
 ├── app/
-│   ├── core/           # Configuration, database, security
+│   ├── core/           # Configuration, database, security, logging
+│   ├── middleware/     # Request logging and monitoring
 │   ├── models/         # SQLAlchemy models (User, RefreshToken)
 │   ├── schemas/        # Pydantic schemas for validation
 │   ├── services/       # Business logic (User, JWT, RefreshToken)
@@ -25,6 +29,34 @@ auth-service/
 ├── requirements.txt    # Python dependencies
 ├── Dockerfile         # Container configuration
 └── .env.example       # Environment variables template
+```
+
+## 📊 Structured Logging
+
+### JSON Logging Features
+
+- **Service Identification**: `ms-name: auth-service` for log aggregation
+- **Request Tracking**: HTTP method, path, response time, status codes
+- **User Context**: User ID and username when available
+- **Error Tracking**: Structured error logging with stack traces
+- **Performance Monitoring**: Response time tracking for SLA monitoring
+
+### Log Output Example
+
+```json
+{
+  "timestamp": "2025-09-12T08:30:15Z",
+  "level": "INFO",
+  "ms-name": "auth-service",
+  "event_type": "http_response",
+  "method": "POST",
+  "path": "/api/v1/sessions/",
+  "status_code": 201,
+  "response_time_ms": 45.2,
+  "user_id": "123",
+  "client_ip": "192.168.1.100"
+}
+```
 
 ## 🚀 Quick Start
 
@@ -174,9 +206,10 @@ ALLOWED_HOSTS=["*"]
 # Application
 DEBUG=true
 APP_NAME=SharedNotes Auth Service
+LOG_LEVEL=INFO
 ```
 
-## � Implementation Status
+## ✅ Implementation Status
 
 ### ✅ Completed Features
 
@@ -194,7 +227,8 @@ APP_NAME=SharedNotes Auth Service
 - [x] Health check endpoints
 - [x] Input validation with Pydantic
 - [x] CORS configuration
-- [x] Error handling and logging
+- [x] Structured JSON logging
+- [x] Request/response middleware for monitoring
 
 ### 🚧 Todo/Future Enhancements
 
@@ -202,14 +236,15 @@ APP_NAME=SharedNotes Auth Service
 - [ ] Email verification system
 - [ ] Password reset functionality
 - [ ] OAuth2 integration (Google, GitHub)
-- [ ] Advanced logging with structured logs
-- [ ] Metrics endpoint for monitoring
+- [ ] Metrics endpoint for Prometheus monitoring
 - [ ] User roles and permissions
 - [ ] Account lockout after failed attempts
 - [ ] Two-factor authentication (2FA)
+- [ ] Advanced alerting based on log patterns
 
 ## 🏗️ Architecture Flow
 
+```text
 ┌─────────────┐    ┌──────────────┐    ┌─────────────┐
 │   Client    │───▶│ Auth Service │───▶│ PostgreSQL  │
 │             │    │   (FastAPI)  │    │  Database   │
@@ -220,11 +255,12 @@ APP_NAME=SharedNotes Auth Service
                    │Other Services│
                    │(JWT Verify) │
                    └─────────────┘
+```
 
 ### Authentication Flow
 
-1. POST /users/     → User Registration → User created in DB
-2. POST /sessions/  → Login → JWT tokens + Refresh token stored
-3. API Requests     → JWT validation → Access granted/denied
-4. POST /tokens/    → Token refresh → New access token issued
-5. DELETE /sessions/→ Logout → Refresh token invalidated
+1. **POST /users/** → User Registration → User created in DB
+2. **POST /sessions/** → Login → JWT tokens + Refresh token stored
+3. **API Requests** → JWT validation → Access granted/denied
+4. **POST /tokens/** → Token refresh → New access token issued
+5. **DELETE /sessions/** → Logout → Refresh token invalidated

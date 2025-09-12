@@ -6,10 +6,8 @@ export const load = async ({ params, cookies, fetch }) => {
 	const noteId = params.id;
 
 	try {
-		// Fetch the specific note
 		const noteResult = await NotesAPI.getNote(noteId, cookies, fetch);
 
-		// Handle note fetch errors
 		if (noteResult.error) {
 			if (noteResult.status === 401) {
 				throw redirect(302, '/login');
@@ -20,14 +18,12 @@ export const load = async ({ params, cookies, fetch }) => {
 			throw error(noteResult.status, noteResult.error);
 		}
 
-		// Check note data
 		if (!noteResult.data) {
 			throw error(500, 'Invalid note data');
 		}
 
 		const note = noteResult.data as Note;
 
-		// Fetch shares for this note if user is the owner
 		let shares: Share[] = [];
 		if (!note.is_shared) {
 			const sharesResult = await SharesAPI.getNoteShares(noteId, cookies, fetch);
@@ -57,7 +53,6 @@ export const actions = {
 			throw redirect(302, '/login');
 		}
 
-		// Check note ID
 		const noteId = params.id;
 		if (!noteId) {
 			return fail(400, { error: 'Note ID is required' });
@@ -66,26 +61,31 @@ export const actions = {
 		const data = await request.formData();
 		const title = data.get('title') as string;
 		const content = data.get('content') as string;
+		const tagNames = data.get('tag_names') as string;
 
-		// Validate title
 		if (!title?.trim()) {
 			return fail(400, {
 				error: 'Title is required',
 				title,
-				content
+				content,
+				tag_names: tagNames
 			});
 		}
+
+		const tags = tagNames?.trim() 
+			? tagNames.split(',').map(tag => tag.trim()).filter(tag => tag.length > 0)
+			: [];
 
 		const result = await NotesAPI.updateNote(
 			noteId,
 			{
 				title: title.trim(),
-				content: content?.trim() || ''
+				content: content?.trim() || '',
+				tag_names: tags
 			},
 			cookies
 		);
 
-		// Handle API errors
 		if (result.error) {
 			if (result.status === 401) {
 				throw redirect(302, '/login');
@@ -94,7 +94,8 @@ export const actions = {
 			return fail(result.status, {
 				error: result.error,
 				title,
-				content
+				content,
+				tag_names: tagNames
 			});
 		}
 
@@ -107,7 +108,6 @@ export const actions = {
 			throw redirect(302, '/login');
 		}
 
-		// Check note ID
 		const noteId = params.id;
 		if (!noteId) {
 			return fail(400, { error: 'Note ID is required' });
@@ -115,7 +115,6 @@ export const actions = {
 
 		const result = await NotesAPI.deleteNote(noteId, cookies);
 
-		// Handle API errors
 		if (result.error) {
 			if (result.status === 401) {
 				throw redirect(302, '/login');
@@ -135,7 +134,6 @@ export const actions = {
 			throw redirect(302, '/login');
 		}
 
-		// Check note ID
 		const noteId = params.id;
 		if (!noteId) {
 			return fail(400, { error: 'Note ID is required' });
@@ -144,7 +142,6 @@ export const actions = {
 		const data = await request.formData();
 		const username = data.get('username') as string;
 
-		// Validate username
 		if (!username?.trim()) {
 			return fail(400, {
 				error: 'Username is required',
@@ -158,7 +155,6 @@ export const actions = {
 			cookies
 		);
 
-		// Handle API errors
 		if (result.error) {
 			if (result.status === 401) {
 				throw redirect(302, '/login');
@@ -179,7 +175,6 @@ export const actions = {
 			throw redirect(302, '/login');
 		}
 
-		// Check note ID
 		const noteId = params.id;
 		if (!noteId) {
 			return fail(400, { error: 'Note ID is required' });
@@ -188,14 +183,12 @@ export const actions = {
 		const data = await request.formData();
 		const shareId = data.get('shareId') as string;
 
-		// Validate share ID
 		if (!shareId) {
 			return fail(400, { error: 'Share ID is required' });
 		}
 
 		const result = await SharesAPI.unshareNote(noteId, shareId, cookies);
 
-		// Handle API errors
 		if (result.error) {
 			if (result.status === 401) {
 				throw redirect(302, '/login');

@@ -13,6 +13,12 @@
 	let shareWithUsername = $state('');
 	let isCreating = $state(false);
 
+	let selectedTags = $state<string[]>(data.selectedTags || []);
+	let showTagFilter = $state(false);
+	
+	let newNoteTags = $state<string[]>([]);
+	let newTagName = $state('');
+
 	function switchTab(tab: string) {
 		activeTab = tab;
 	}
@@ -30,9 +36,50 @@
 		if (!isNaN(noteId)) {
 			openNote(noteId);
 		}
+		showSearchModal = false;
 	}
 
-	function formatDate(dateString: string) {
+	function toggleTag(tagName: string) {
+		if (selectedTags.includes(tagName)) {
+			selectedTags = selectedTags.filter(t => t !== tagName);
+		} else {
+			selectedTags = [...selectedTags, tagName];
+		}
+		applyTagFilter();
+	}
+
+	function clearTagFilter() {
+		selectedTags = [];
+		applyTagFilter();
+	}
+
+	function applyTagFilter() {
+		const url = new URL(window.location.href);
+		url.searchParams.delete('tag_names');
+		
+		selectedTags.forEach(tag => {
+			url.searchParams.append('tag_names', tag);
+		});
+		
+		goto(url.pathname + url.search);
+	}
+
+	function addTagToNote(tagName: string) {
+		if (tagName.trim() && !newNoteTags.includes(tagName.trim())) {
+			newNoteTags = [...newNoteTags, tagName.trim()];
+		}
+	}
+
+	function removeTagFromNote(tagName: string) {
+		newNoteTags = newNoteTags.filter(tag => tag !== tagName);
+	}
+
+	function addNewTag() {
+		if (newTagName.trim()) {
+			addTagToNote(newTagName.trim());
+			newTagName = '';
+		}
+	}	function formatDate(dateString: string) {
 		return new Date(dateString).toLocaleDateString('en-US', {
 			year: 'numeric',
 			month: 'short',
@@ -54,7 +101,7 @@
 	<title>Notes - SharedNotes</title>
 </svelte:head>
 
-<!-- Warning Message -->
+
 {#if form?.warning}
 	<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-4">
 		<div class="bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-200 dark:border-yellow-800 rounded-md p-4">
@@ -71,15 +118,77 @@
 {/if}
 
 <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-	<!-- Header -->
-	<div class="mb-8">
-		<h1 class="text-3xl font-bold text-gray-900 dark:text-white">My Notes</h1>
-		<p class="mt-2 text-gray-600 dark:text-gray-400">
-			Manage your notes and collaborate with others
-		</p>
+	
+	<div class="mb-8 flex justify-between items-start">
+		<div>
+			<h1 class="text-3xl font-bold text-gray-900 dark:text-white">My Notes</h1>
+			<p class="mt-2 text-gray-600 dark:text-gray-400">
+				Manage your notes and collaborate with others
+			</p>
+		</div>
+		
+		
+		<div class="relative">
+			<button
+				onclick={() => showTagFilter = !showTagFilter}
+				class="inline-flex items-center px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm bg-white dark:bg-gray-800 text-sm font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500"
+			>
+				<svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+					<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z"></path>
+				</svg>
+				Filter by Tags
+				{#if selectedTags.length > 0}
+					<span class="ml-2 inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200">
+						{selectedTags.length}
+					</span>
+				{/if}
+			</button>
+			
+			{#if showTagFilter}
+				<div class="absolute right-0 mt-2 w-64 bg-white dark:bg-gray-800 rounded-md shadow-lg border border-gray-200 dark:border-gray-700 z-10">
+					<div class="p-4">
+						<div class="flex justify-between items-center mb-3">
+							<h3 class="text-sm font-medium text-gray-900 dark:text-white">Filter by Tags</h3>
+							{#if selectedTags.length > 0}
+								<button
+									onclick={clearTagFilter}
+									class="text-xs text-blue-600 dark:text-blue-400 hover:text-blue-800 dark:hover:text-blue-200"
+								>
+									Clear all
+								</button>
+							{/if}
+						</div>
+						
+						{#if data.tags && data.tags.length > 0}
+							<div class="space-y-2 max-h-48 overflow-y-auto">
+								{#each data.tags as tag}
+									<label class="flex items-center">
+										<input
+											type="checkbox"
+											checked={selectedTags.includes(tag.name)}
+											onchange={() => toggleTag(tag.name)}
+											class="rounded border-gray-300 dark:border-gray-600 text-blue-600 shadow-sm focus:border-blue-300 focus:ring focus:ring-blue-200 focus:ring-opacity-50 dark:bg-gray-700 dark:checked:bg-blue-600"
+										>
+										<span class="ml-2 text-sm text-gray-700 dark:text-gray-300 flex items-center">
+											<span
+												class="inline-block w-3 h-3 rounded-full mr-2"
+												style="background-color: {tag.color}"
+											></span>
+											{tag.name}
+										</span>
+									</label>
+								{/each}
+							</div>
+						{:else}
+							<p class="text-sm text-gray-500 dark:text-gray-400">No tags available</p>
+						{/if}
+					</div>
+				</div>
+			{/if}
+		</div>
 	</div>
 
-	<!-- Tabs -->
+	
 	<div class="border-b border-gray-200 dark:border-gray-700 mb-6">
 		<nav class="-mb-px flex space-x-8">
 			<button
@@ -101,9 +210,9 @@
 		</nav>
 	</div>
 
-	<!-- Content -->
+	
 	{#if activeTab === 'my-notes'}
-		<!-- My Notes Table -->
+		
 		<div class="bg-white dark:bg-gray-800 shadow-sm rounded-lg overflow-hidden">
 			{#if data.myNotes.length === 0}
 				<div class="text-center py-12">
@@ -114,7 +223,7 @@
 					<p class="mt-1 text-sm text-gray-500 dark:text-gray-400">Get started by creating your first note.</p>
 				</div>
 			{:else}
-				<!-- Notes Grid -->
+				
 				<div class="grid gap-4 p-4">
 					{#each data.myNotes as note}
 						<button
@@ -156,7 +265,7 @@
 			{/if}
 		</div>
 	{:else}
-		<!-- Shared Notes Table -->
+		
 		<div class="bg-white dark:bg-gray-800 shadow-sm rounded-lg overflow-hidden">
 			{#if data.sharedNotes.length === 0}
 				<div class="text-center py-12">
@@ -167,7 +276,7 @@
 					<p class="mt-1 text-sm text-gray-500 dark:text-gray-400">Notes shared with you will appear here.</p>
 				</div>
 			{:else}
-				<!-- Shared Notes Grid -->
+				
 				<div class="grid gap-4 p-4">
 					{#each data.sharedNotes as note}
 						<button
@@ -204,9 +313,9 @@
 	{/if}
 </div>
 
-<!-- Floating Action Buttons -->
+
 <div class="fixed bottom-6 right-6 flex flex-col gap-4">
-	<!-- Search Button -->
+	
 	<button
 		onclick={openSearch}
 		class="bg-gray-600 hover:bg-gray-700 text-white w-12 h-12 rounded-full shadow-lg hover:shadow-xl transition-all duration-200 flex items-center justify-center group"
@@ -218,7 +327,7 @@
 		</svg>
 	</button>
 
-	<!-- Create Note Button -->
+	
 	<button
 		onclick={() => showCreateModal = true}
 		class="bg-blue-600 hover:bg-blue-700 text-white w-14 h-14 rounded-full shadow-lg hover:shadow-xl transition-all duration-200 flex items-center justify-center group"
@@ -231,11 +340,11 @@
 	</button>
 </div>
 
-<!-- Create Note Modal -->
+
 {#if showCreateModal}
-	<div class="fixed inset-0 bg-black bg-opacity-50 dark:bg-black dark:bg-opacity-75 overflow-y-auto h-full w-full z-50 flex items-center justify-center">
-		<div class="bg-white dark:bg-gray-800 rounded-xl shadow-2xl max-w-lg w-full mx-4 border border-gray-200 dark:border-gray-700">
-			<div class="p-8">
+	<div class="fixed inset-0 bg-black bg-opacity-50 dark:bg-black dark:bg-opacity-75 overflow-y-auto h-full w-full z-50 flex items-center justify-center p-4">
+		<div class="bg-white dark:bg-gray-800 rounded-xl shadow-2xl max-w-lg w-full max-h-[90vh] border border-gray-200 dark:border-gray-700 flex flex-col">
+			<div class="p-8 overflow-y-auto flex-1">
 				<div class="flex items-center mb-6">
 					<div class="flex-shrink-0">
 						<svg class="w-8 h-8 text-blue-600 dark:text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -260,7 +369,7 @@
 					</button>
 				</div>
 
-				<!-- Error Message -->
+				
 				{#if form?.error}
 					<div class="mb-6 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-md p-4">
 						<div class="flex">
@@ -285,6 +394,8 @@
 							newNoteTitle = '';
 							newNoteContent = '';
 							shareWithUsername = '';
+							newNoteTags = [];
+							newTagName = '';
 							isCreating = false;
 						};
 					}}
@@ -322,7 +433,7 @@
 						</p>
 					</div>
 					
-					<!-- Share with user field -->
+					
 					<div class="space-y-2">
 						<label for="shareWith" class="block text-sm font-semibold text-gray-900 dark:text-white">
 							Share with User (Optional)
@@ -338,6 +449,85 @@
 						<p class="text-xs text-gray-500 dark:text-gray-400">
 							The note will be shared immediately after creation
 						</p>
+					</div>
+
+					
+					<div class="space-y-2">
+						
+						<!-- svelte-ignore a11y_label_has_associated_control -->
+						<label class="block text-sm font-semibold text-gray-900 dark:text-white">
+							Tags (Optional)
+						</label>
+						
+						
+						{#if newNoteTags.length > 0}
+							<div class="flex flex-wrap gap-2 mb-2">
+								{#each newNoteTags as tag}
+									<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200">
+										{tag}
+										<button
+											type="button"
+											onclick={() => removeTagFromNote(tag)}
+											class="ml-1 text-blue-600 dark:text-blue-400 hover:text-blue-800 dark:hover:text-blue-200"
+										>
+											×
+										</button>
+									</span>
+								{/each}
+							</div>
+						{/if}
+
+						
+						{#if data.tags && data.tags.length > 0}
+							<div class="mb-2">
+								<p class="text-xs text-gray-500 dark:text-gray-400 mb-1">Select from existing tags:</p>
+								<div class="flex flex-wrap gap-1">
+									{#each data.tags as tag}
+										{#if !newNoteTags.includes(tag.name)}
+											<button
+												type="button"
+												onclick={() => addTagToNote(tag.name)}
+												class="inline-flex items-center px-2 py-1 rounded text-xs font-medium bg-gray-100 text-gray-700 dark:bg-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-600"
+											>
+												<span
+													class="inline-block w-2 h-2 rounded-full mr-1"
+													style="background-color: {tag.color}"
+												></span>
+												{tag.name}
+											</button>
+										{/if}
+									{/each}
+								</div>
+							</div>
+						{/if}
+
+						
+						<div class="flex gap-2">
+							<input
+								type="text"
+								bind:value={newTagName}
+								placeholder="Add new tag..."
+								class="flex-1 input-field text-sm"
+								onkeydown={(e) => {
+									if (e.key === 'Enter') {
+										e.preventDefault();
+										addNewTag();
+									}
+								}}
+							/>
+							<button
+								type="button"
+								onclick={addNewTag}
+								class="px-3 py-1.5 bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300 rounded-md hover:bg-gray-300 dark:hover:bg-gray-600 text-sm"
+							>
+								Add
+							</button>
+						</div>
+
+						
+						{#each newNoteTags as tag}
+							<input type="hidden" name="tag_names" value={tag} />
+						{/each}
 					</div>
 					
 					<div class="flex justify-end space-x-3 pt-6 border-t border-gray-200 dark:border-gray-600">
@@ -374,7 +564,7 @@
 	</div>
 {/if}
 
-<!-- Search Modal -->
+
 <SearchModal 
 	bind:isOpen={showSearchModal}
 	{form}

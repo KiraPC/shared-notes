@@ -16,7 +16,6 @@ import type {
 import { env } from '$env/dynamic/public';
 import { logApiCall, logError, logSecurityEvent } from '$lib/utils/logger';
 
-// Constants
 const AUTH_API_URL = env.PUBLIC_AUTH_API_URL || 'http://localhost:8001/api/v1';
 
 /**

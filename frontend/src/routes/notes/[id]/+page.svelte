@@ -4,20 +4,18 @@
 
 	let { data, form } = $props();
 
-	// Svelte 5 runes
 	let isEditing = $state(false);
 	let showShareModal = $state(false);
 	let showDeleteConfirm = $state(false);
 	let title = $state(data.note.title);
 	let content = $state(data.note.content);
+	let tags = $state((data.note.tags || []).map(tag => tag.name).join(', '));
 	let shareUsername = $state('');
 	let loading = $state(false);
 
-	// Success/error messages
 	let successMessage = $state('');
 	let errorMessage = $state('');
 
-	// Watch for form responses
 	$effect(() => {
 		if (form?.success) {
 			successMessage = form.message || 'Action completed successfully';
@@ -36,12 +34,14 @@
 		isEditing = true;
 		title = data.note.title;
 		content = data.note.content;
+		tags = (data.note.tags || []).map(tag => tag.name).join(', ');
 	}
 
 	function handleCancelEdit() {
 		isEditing = false;
 		title = data.note.title;
 		content = data.note.content;
+		tags = (data.note.tags || []).map(tag => tag.name).join(', ');
 	}
 
 	function handleShareNote() {
@@ -69,7 +69,6 @@
 </svelte:head>
 
 <div class="min-h-screen bg-gray-50 dark:bg-gray-900">
-	<!-- Header -->
 	<div class="bg-white dark:bg-gray-800 shadow-sm border-b border-gray-200 dark:border-gray-700">
 		<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
 			<div class="flex justify-between items-center py-4">
@@ -118,7 +117,6 @@
 		</div>
 	</div>
 
-	<!-- Success/Error Messages -->
 	{#if successMessage}
 		<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-4">
 			<div class="bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800 rounded-md p-4">
@@ -149,11 +147,10 @@
 		</div>
 	{/if}
 
-	<!-- Main Content -->
 	<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
 		<div class="bg-white dark:bg-gray-800 shadow-sm rounded-lg">
 			{#if isEditing}
-				<!-- Edit Mode -->
+		
 				<form 
 					method="POST" 
 					action="?/update"
@@ -209,6 +206,23 @@ You can add:
 						</p>
 					</div>
 
+					<div class="space-y-2">
+						<label for="tags" class="block text-base font-semibold text-gray-900 dark:text-white">
+							Tags
+						</label>
+						<input
+							type="text"
+							id="tags"
+							name="tag_names"
+							bind:value={tags}
+							class="input-field"
+							placeholder="Enter tags separated by commas (e.g., work, project, important)"
+						/>
+						<p class="text-sm text-gray-500 dark:text-gray-400">
+							Separate multiple tags with commas. Tags help organize and filter your notes.
+						</p>
+					</div>
+
 					<div class="flex items-center justify-between pt-6 border-t border-gray-200 dark:border-gray-600">
 						<div class="flex items-center space-x-4 text-sm text-gray-500 dark:text-gray-400">
 							<span>Auto-save: Off</span>
@@ -246,7 +260,7 @@ You can add:
 					</div>
 				</form>
 			{:else}
-				<!-- View Mode -->
+		
 				<div class="p-8">
 					<div class="mb-8">
 						<h1 class="text-4xl font-bold text-gray-900 dark:text-white mb-4 leading-tight">
@@ -280,6 +294,25 @@ You can add:
 						</div>
 					</div>
 
+			
+					{#if data.note.tags && data.note.tags.length > 0}
+						<div class="mb-6">
+							<div class="flex flex-wrap gap-2">
+								{#each data.note.tags as tag}
+									<span 
+										class="inline-flex items-center px-3 py-1 rounded-full text-sm font-medium"
+										style="background-color: {tag.color}20; color: {tag.color}; border: 1px solid {tag.color}40;"
+									>
+										<svg class="w-3 h-3 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+											<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z"></path>
+										</svg>
+										{tag.name}
+									</span>
+								{/each}
+							</div>
+						</div>
+					{/if}
+
 					<div class="prose prose-lg prose-gray dark:prose-invert max-w-none">
 						{#if data.note.content}
 							<div class="bg-gray-50 dark:bg-gray-800/50 rounded-xl p-6 border border-gray-200 dark:border-gray-700">
@@ -303,7 +336,7 @@ You can add:
 			{/if}
 		</div>
 
-		<!-- Shares Section (only for owned notes) -->
+
 		{#if !data.note.is_shared && data.shares && data.shares.length > 0}
 			<div class="mt-8 bg-white dark:bg-gray-800 shadow-sm rounded-lg p-6">
 				<h2 class="text-lg font-medium text-gray-900 dark:text-white mb-4">
@@ -322,6 +355,7 @@ You can add:
 							</div>
 							<form method="POST" action="?/unshare" use:enhance class="ml-4">
 								<input type="hidden" name="shareId" value={share.id} />
+						
 								<!-- svelte-ignore a11y_consider_explicit_label -->
 								<button type="submit" class="text-red-600 hover:text-red-800 dark:text-red-400 dark:hover:text-red-300">
 									<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -336,8 +370,6 @@ You can add:
 		{/if}
 	</div>
 </div>
-
-<!-- Share Modal -->
 {#if showShareModal}
 	<div class="fixed inset-0 bg-black bg-opacity-50 dark:bg-black dark:bg-opacity-75 flex items-center justify-center p-4 z-50">
 		<div class="bg-white dark:bg-gray-800 rounded-xl shadow-2xl max-w-md w-full border border-gray-200 dark:border-gray-700">
@@ -417,8 +449,6 @@ You can add:
 		</div>
 	</div>
 {/if}
-
-<!-- Delete Confirmation Modal -->
 {#if showDeleteConfirm}
 	<div class="fixed inset-0 bg-black bg-opacity-50 dark:bg-black dark:bg-opacity-75 flex items-center justify-center p-4 z-50">
 		<div class="bg-white dark:bg-gray-800 rounded-xl shadow-2xl max-w-md w-full border border-gray-200 dark:border-gray-700">

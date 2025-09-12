@@ -1,6 +1,6 @@
 # SharedNotes - Collaborative Note-Taking Platform
 
-A modern, full-stack note-taking application built with microservices architecture, featuring real-time collaboration and secure authentication.
+A modern, full-stack note-taking application built with microservices architecture.
 
 ## 🏗️ Architecture
 
@@ -10,6 +10,66 @@ This project consists of three main services:
 - **Auth Service** - FastAPI authentication microservice ([README](./backend/auth-service/README.md) to view exposed APIs)
 - **Notes Service** - FastAPI notes management microservice ([README](./backend/notes-service/README.md) to view exposed APIs)
 - **Database** - PostgreSQL (separate instances for each service)
+- **Search Engine** - OpenSearch for full-text search capabilities
+- **Logging Stack** - Fluent Bit + OpenSearch for centralized logging
+
+## 📊 Centralized Logging & Monitoring
+
+### Architecture Overview
+
+```text
+┌─────────────┐    ┌─────────────┐    ┌─────────────┐
+│   Frontend  │───▶│ Fluent Bit  │───▶│ OpenSearch  │
+│  (SvelteKit)│    │(Log Forward)│    │  (Storage)  │
+└─────────────┘    └─────────────┘    └─────────────┘
+       │                   ▲                   │
+       ▼                   │                   ▼
+┌─────────────┐    ┌─────────────┐    ┌─────────────┐
+│Auth Service │───▶│             │    │ Dashboards  │
+│  (FastAPI)  │    │             │    │(Kibana-like)│
+└─────────────┘    │             │    └─────────────┘
+       │           │             │
+       ▼           │             │
+┌─────────────┐    │             │
+│Notes Service│───▶│             │
+│  (FastAPI)  │    │             │
+└─────────────┘    └─────────────┘
+```
+
+### Structured JSON Logging
+
+All services produce structured JSON logs with consistent schema:
+
+```json
+{
+  "timestamp": "2025-09-12T08:30:15Z",
+  "level": "INFO",
+  "ms-name": "auth-service",
+  "event_type": "http_response",
+  "method": "POST",
+  "path": "/api/v1/sessions/",
+  "status_code": 201,
+  "response_time_ms": 45.2,
+  "user_id": "123",
+  "client_ip": "192.168.1.100"
+}
+```
+
+### Service Identification
+
+Each service has unique identifiers for log aggregation:
+
+- `ms-name: auth-service` - Authentication service logs
+- `ms-name: notes-service` - Notes management service logs  
+- `ms-name: frontend-sveltekit` - Frontend application logs
+
+### Log Collection Pipeline
+
+1. **Application Logs** → Structured JSON format
+2. **Docker Containers** → Fluentd logging driver
+3. **Fluent Bit** → Log collection and filtering (JSON only)
+4. **OpenSearch** → Indexing and storage (`sharednotes-logs-*`)
+5. **Dashboards** → Real-time visualization and analysis
 
 ## 🚀 Quick Start
 
@@ -54,6 +114,9 @@ The application will be available at:
 - ✅ Rich text editing interface
 - ✅ Note sharing and collaboration
 - ✅ Personal and shared note views
+- ✅ Tag-based organization and filtering
+- ✅ Full-text search across all notes
+- ✅ Real-time search indexing
 
 ### Security
 
@@ -62,12 +125,22 @@ The application will be available at:
 - ✅ CORS configuration
 - ✅ Environment-based configuration
 
+### Monitoring & Observability
+
+- ✅ **Structured JSON logging across all services**
+- ✅ **Centralized log collection with Fluent Bit**
+- ✅ **Real-time log aggregation in OpenSearch**
+- ✅ **HTTP request/response tracking**
+- ✅ **Performance metrics and SLA monitoring**
+
 ### User Experience
 
 - ✅ Responsive design for all devices
 - ✅ Real-time updates
 - ✅ Loading states and error handling
 - ✅ Clean, modern UI with TailwindCSS
+- ✅ Tag management interface
+- ✅ Advanced search functionality
 
 ## 🛠️ Development
 
@@ -125,26 +198,29 @@ Features:
 docker compose -f docker-compose.prod.yml up
 ```
 
-Features:
-
-- Optimized builds
-- Production-ready configuration
-- SSL/TLS support
-- Horizontal scaling ready
-
 ## 📊 Project Structure
 
 ```text
 dtd-assestments/
 ├── backend/
-│   ├── auth-service/          # Authentication microservice (see README.md)
-│   └── notes-service/         # Notes management microservice (see README.md)
-├── frontend/                  # SvelteKit frontend application (see README.md)
-├── volumes/                   # Docker volumes for data persistence
-├── docker-compose.dev.yml     # Development environment
-├── docker-compose.prod.yml    # Production environment (future)
-└── README.md                  # This file
+│   ├── auth-service/                       # Authentication microservice (see README.md)
+│   └── notes-service/                      # Notes management microservice (see README.md)
+├── frontend/                               # SvelteKit frontend application (see README.md)
+├── fluent-bit/                             # Log collection configuration
+│   ├── fluent-bit.conf                     # Main Fluent Bit configuration
+│   └── parsers.conf                        # JSON log parsing rules
+├── sharingnotes.postman_collection.json    # Postman collection (Create 3 Users, 10 Notes, 2 Shares)
+├── docker-compose.dev.yml                  # Development environment
+├── docker-compose.prod.yml                 # Production environment (future)
+└── README.md                               # This file
 ```
+
+## Dashboards & Visualization
+
+- **OpenSearch Dashboards**: <http://localhost:5601>
+- **API Documentation**:
+  - Auth API: <http://localhost:8001/docs>
+  - Notes API: <http://localhost:8002/docs>
 
 ## 🧪 Testing
 
@@ -155,7 +231,7 @@ dtd-assestments/
 cd backend/auth-service
 pytest
 
-# Notes Service
+# Notes Service  
 cd backend/notes-service
 pytest
 ```

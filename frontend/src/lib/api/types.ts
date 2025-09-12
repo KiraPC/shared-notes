@@ -81,6 +81,7 @@ export interface User {
 export interface NoteData {
 	title: string;
 	content: string;
+	tag_names?: string[];
 }
 
 export interface Note {
@@ -94,6 +95,27 @@ export interface Note {
 	can_edit?: boolean;
 	owner_username?: string;
 	share_count?: number;
+	tags?: Tag[];
+}
+
+// Tag Types
+export interface Tag {
+	id: number;
+	name: string;
+	color: string;
+	user_id: number;
+	created_at: string;
+	updated_at: string;
+}
+
+export interface TagCreate {
+	name: string;
+	color: string;
+}
+
+export interface TagUpdate {
+	name?: string;
+	color?: string;
 }
 
 export interface NoteListResponse {

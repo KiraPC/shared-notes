@@ -10,9 +10,6 @@ export const load: LayoutServerLoad = async ({ cookies }) => {
 		throw redirect(302, '/login');
 	}
 
-	// TODO: Here we could verify token validity with backend
-	// For now assume if it exists it's valid
-
 	return {
 		user: cookies.get('user') ? JSON.parse(cookies.get('user') || '{}') : null
 	};

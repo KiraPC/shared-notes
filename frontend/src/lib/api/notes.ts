@@ -9,6 +9,9 @@ import type {
 	Note, 
 	ShareData, 
 	Share, 
+	Tag,
+	TagCreate,
+	TagUpdate,
 	CookieInterface,
 	AuthTokens,
 	ApiError,
@@ -136,12 +139,21 @@ export async function authenticatedFetch(
  */
 export class NotesAPI {
 	static async getMyNotes(
+		tagNames?: string[],
 		cookies?: CookieInterface, 
 		fetch?: typeof globalThis.fetch
 	): Promise<ApiResponse<Note[]>> {
 		try {
+			// Build URL with optional tag filter
+			let url = `${NOTES_API_URL}/notes/`;
+			if (tagNames && tagNames.length > 0) {
+				const params = new URLSearchParams();
+				tagNames.forEach(tag => params.append('tag_names', tag));
+				url += `?${params.toString()}`;
+			}
+
 			const response = await authenticatedFetch(
-				`${NOTES_API_URL}/notes/`,
+				url,
 				{ method: 'GET' },
 				cookies,
 				fetch
@@ -338,6 +350,129 @@ export class SharesAPI {
 		try {
 			const response = await authenticatedFetch(
 				`${NOTES_API_URL}/notes/${noteId}/shares/${shareId}`,
+				{ method: 'DELETE' },
+				cookies,
+				fetch
+			);
+			
+			return handleApiResponse<{ message: string }>(response);
+		} catch (error) {
+			return { error: (error as Error).message, status: 500 };
+		}
+	}
+}
+
+/**
+ * Tags API Class
+ */
+export class TagsAPI {
+	/**
+	 * Get all user tags
+	 */
+	static async getTags(
+		cookies?: CookieInterface, 
+		fetch?: typeof globalThis.fetch
+	): Promise<ApiResponse<Tag[]>> {
+		try {
+			const response = await authenticatedFetch(
+				`${NOTES_API_URL}/tags/`,
+				{ method: 'GET' },
+				cookies,
+				fetch
+			);
+			
+			return handleApiResponse<Tag[]>(response);
+		} catch (error) {
+			return { error: (error as Error).message, status: 500 };
+		}
+	}
+
+	/**
+	 * Create a new tag
+	 */
+	static async createTag(
+		tagData: TagCreate,
+		cookies?: CookieInterface, 
+		fetch?: typeof globalThis.fetch
+	): Promise<ApiResponse<Tag>> {
+		try {
+			const response = await authenticatedFetch(
+				`${NOTES_API_URL}/tags/`,
+				{
+					method: 'POST',
+					headers: { 'Content-Type': 'application/json' },
+					body: JSON.stringify(tagData),
+				},
+				cookies,
+				fetch
+			);
+			
+			return handleApiResponse<Tag>(response);
+		} catch (error) {
+			return { error: (error as Error).message, status: 500 };
+		}
+	}
+
+	/**
+	 * Get tag by name
+	 */
+	static async getTag(
+		name: string,
+		cookies?: CookieInterface, 
+		fetch?: typeof globalThis.fetch
+	): Promise<ApiResponse<Tag>> {
+		try {
+			const response = await authenticatedFetch(
+				`${NOTES_API_URL}/tags/${encodeURIComponent(name)}`,
+				{ method: 'GET' },
+				cookies,
+				fetch
+			);
+			
+			return handleApiResponse<Tag>(response);
+		} catch (error) {
+			return { error: (error as Error).message, status: 500 };
+		}
+	}
+
+	/**
+	 * Update tag
+	 */
+	static async updateTag(
+		name: string,
+		tagData: TagUpdate,
+		cookies?: CookieInterface, 
+		fetch?: typeof globalThis.fetch
+	): Promise<ApiResponse<Tag>> {
+		try {
+			const response = await authenticatedFetch(
+				`${NOTES_API_URL}/tags/${encodeURIComponent(name)}`,
+				{
+					method: 'PUT',
+					headers: { 'Content-Type': 'application/json' },
+					body: JSON.stringify(tagData),
+				},
+				cookies,
+				fetch
+			);
+			
+			return handleApiResponse<Tag>(response);
+		} catch (error) {
+			return { error: (error as Error).message, status: 500 };
+		}
+	}
+
+	/**
+	 * Delete tag
+	 */
+	static async deleteTag(
+		name: string,
+		cookies?: CookieInterface, 
+		fetch?: typeof globalThis.fetch
+	): Promise<ApiResponse<{ message: string }>> {
+		try {
+			const response = await authenticatedFetch(
+				`${NOTES_API_URL}/tags/${encodeURIComponent(name)}`,
 				{ method: 'DELETE' },
 				cookies,
 				fetch

@@ -1,25 +1,34 @@
 import { fail, isRedirect, redirect } from '@sveltejs/kit';
-import { NotesAPI, SharesAPI } from '$lib/api/notes';
-import type { Note } from '$lib/api/types';
+import { NotesAPI, SharesAPI, TagsAPI } from '$lib/api/notes';
+import type { Note, Tag } from '$lib/api/types';
 
-export const load = async ({ cookies, fetch }) => {
+export const load = async ({ cookies, fetch, url }) => {
 	try {
-		// Fetch user's own notes
-		const myNotesResult = await NotesAPI.getMyNotes(cookies, fetch);
+		const tagNames = url.searchParams.getAll('tag_names');
 		
-		// Fetch shared notes
-		const sharedNotesResult = await NotesAPI.getSharedNotes(cookies, fetch);
+		// Fetch user's own notes
+		const myNotesResult = await NotesAPI.getMyNotes(
+			tagNames.length > 0 ? tagNames : undefined, 
+			cookies, 
+			fetch
+		);
 
-		// Handle authentication errors
-		if (myNotesResult.status === 401 || sharedNotesResult.status === 401) {
+		const sharedNotesResult = await NotesAPI.getSharedNotes(cookies, fetch);
+		
+		const tagsResult = await TagsAPI.getTags(cookies, fetch);
+
+		if (myNotesResult.status === 401 || sharedNotesResult.status === 401 || tagsResult.status === 401) {
 			throw redirect(302, '/login');
 		}
 
 		return {
 			myNotes: (myNotesResult.data as Note[]) || [],
 			sharedNotes: (sharedNotesResult.data as Note[]) || [],
+			tags: (tagsResult.data as Tag[]) || [],
+			selectedTags: tagNames,
 			myNotesError: myNotesResult.error,
-			sharedNotesError: sharedNotesResult.error
+			sharedNotesError: sharedNotesResult.error,
+			tagsError: tagsResult.error
 		};
 	} catch (err) {
 		if (err instanceof Response || isRedirect(err)) {
@@ -47,27 +56,28 @@ export const actions = {
 		const title = data.get('title') as string;
 		const content = data.get('content') as string;
 		const shareWith = data.get('shareWith') as string;
+		const tagNames = data.getAll('tag_names') as string[];
 
-		// Validate title
 		if (!title?.trim()) {
 			return fail(400, {
 				error: 'Title is required',
 				title,
 				content,
-				shareWith
+				shareWith,
+				tagNames
 			});
 		}
 
 		const result = await NotesAPI.createNote(
 			{
 				title: title.trim(),
-				content: content?.trim() || ''
+				content: content?.trim() || '',
+				tag_names: tagNames.filter(tag => tag.trim().length > 0)
 			},
 			cookies,
 			fetch
 		);
 
-		// Handle API errors
 		if (result.error) {
 			if (result.status === 401) {
 				throw redirect(302, '/login');
@@ -77,18 +87,19 @@ export const actions = {
 				error: result.error,
 				title,
 				content,
-				shareWith
+				shareWith,
+				tagNames
 			});
 		}
 
-		// Check result data
 		const newNote = result.data as Note;
 		if (!newNote?.id) {
 			return fail(500, {
 				error: 'Invalid response from server',
 				title,
 				content,
-				shareWith
+				shareWith,
+				tagNames
 			});
 		}
 
