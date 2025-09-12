@@ -182,16 +182,35 @@ npm run dev
 ```text
 dtd-assestments/
 ├── backend/
-│   ├── auth-service/                       # Authentication microservice (see README.md)
-│   └── notes-service/                      # Notes management microservice (see README.md)
-├── frontend/                               # SvelteKit frontend application (see README.md)
-├── fluent-bit/                             # Log collection configuration
-│   ├── fluent-bit.conf                     # Main Fluent Bit configuration
-│   └── parsers.conf                        # JSON log parsing rules
-├── sharingnotes.postman_collection.json    # Postman collection (Create 3 Users, 10 Notes, 2 Shares)
-├── docker-compose.dev.yml                  # Development environment
-├── docker-compose.prod.yml                 # Production environment (future)
-└── README.md                               # This file
+│   ├── auth-service/          # Authentication microservice
+│   │   ├── .infra/            # Kubernetes Helm charts
+│   │   │   ├── templates/     # K8s deployment templates
+│   │   │   ├── dev/           # Development values
+│   │   │   ├── prod/          # Production values
+│   │   │   └── Chart.yaml     # Helm chart metadata
+│   │   ├── Jenkinsfile        # Build pipeline (dev deployment)
+│   │   ├── Jenkinsfile.release # Production release pipeline
+│   │   └── app/               # FastAPI application
+│   └── notes-service/         # Notes management microservice
+│       ├── .infra/            # Kubernetes Helm charts
+│       ├── Jenkinsfile        # Build pipeline (dev deployment)
+│       ├── Jenkinsfile.release # Production release pipeline
+│       └── app/               # FastAPI application with tags/search
+├── frontend/                  # SvelteKit frontend application
+│   ├── .infra/                # Kubernetes Helm charts
+│   ├── Jenkinsfile            # Build pipeline (dev deployment)
+│   ├── Jenkinsfile.release    # Production release pipeline
+│   └── src/                   # SvelteKit application
+├── fluent-bit/                # Log collection configuration
+│   ├── fluent-bit.conf        # Docker Compose logging config
+│   ├── parsers.conf           # Log parsing rules
+│   └── k8s/                   # Kubernetes logging config
+│       ├── fluent-bit.conf    # K8s Fluent Bit configuration
+│       └── parsers.conf       # K8s log parsing rules
+├── volumes/                   # Docker volumes (development only)
+├── sharingnotes.postman_collection.json # API testing collection
+├── docker-compose.dev.yml     # Development environment only
+└── README.md                  # This file
 ```
 
 ## Dashboards & Visualization
@@ -241,12 +260,16 @@ npm run test
 - **Authentication**: JWT with bcrypt
 - **API Documentation**: OpenAPI/Swagger
 
-### DevOps
+### DevOps & Infrastructure
 
-- **Containerization**: Docker & Docker Compose
-- **Development**: Hot reload, volume mounting
-- **Database**: PostgreSQL with persistent volumes
-- **Networking**: Internal Docker networking
+- **Local Development**: Docker & Docker Compose
+- **Production Orchestration**: Kubernetes cluster
+- **CI/CD**: Jenkins pipelines with Git integration
+- **Container Registry**: OVH Container Registry
+- **Package Management**: Helm charts for Kubernetes deployment
+- **Networking**: Kubernetes Ingress with SSL/TLS
+- **Log Pipeline**: Container → Fluent Bit → OpenSearch → Dashboards
+- **Monitoring**: Health checks, metrics endpoints, alerting-ready
 
 ### Health Checks
 

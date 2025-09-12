@@ -1,0 +1,280 @@
+pipeline {
+    agent {
+        kubernetes {
+            yaml '''
+apiVersion: v1
+kind: Pod
+spec:
+  volumes:
+    - name: build-cache
+      persistentVolumeClaim: 
+        claimName: build-cache
+  containers:
+    - name: python
+      image: python:3.11-slim
+      command:
+        - cat
+      tty: true
+      volumeMounts:
+        - name: build-cache
+          mountPath: /root/.cache
+          subPath: pip
+    - name: helm
+      image: alpine/helm:latest
+      command:
+        - cat
+      tty: true
+      securityContext:
+        runAsUser: 0
+    - name: docker
+      volumeMounts:
+        - name: build-cache
+          mountPath: /var/lib/docker
+          subPath: docker
+      image: docker:latest
+      command:
+        - cat
+      tty: true
+      securityContext:
+        privileged: true
+                '''
+        }
+    }
+
+    environment {
+        DISCORD_WEBHOOK_URL = ''
+        JENKINS_AVATAR = 'https://www.jenkins.io/images/logos/jenkins/jenkins.png'
+        APP_NAME = 'sharednotes-auth'
+        REGISTRY_URL = ''
+        IMAGE_NAME = "applications/${APP_NAME}"
+        GIT_SHA = "${env.GIT_COMMIT?.take(7) ?: 'unknown'}"
+    }
+
+    parameters {
+        gitParameter name: 'TAG',
+                     type: 'PT_BRANCH_TAG',
+                     branchFilter: 'origin/(.*)',
+                     sortMode: 'DESCENDING_SMART'
+    }
+
+    stages {
+        stage('Checkout') {
+            steps {
+                checkout scm
+                script {
+                    env.GIT_SHA = sh(
+                        returnStdout: true, 
+                        script: 'git rev-parse --short HEAD'
+                    ).trim()
+                }
+            }
+        }
+
+        stage('Lint & Static Analysis') {
+            steps {
+                container('python') {
+                    dir('backend/auth-service') {
+                        sh '''
+                            pip install --upgrade pip
+                            pip install flake8 mypy safety bandit
+                            pip install -r requirements.txt
+                            
+                            # Code linting with flake8
+                            echo "Running flake8 linting..."
+                            flake8 app/ --max-line-length=88 --exclude=__pycache__,migrations
+                            
+                            # Type checking with mypy
+                            echo "Running mypy type checking..."
+                            mypy app/ --ignore-missing-imports
+                            
+                            # Security scanning with bandit
+                            echo "Running security analysis..."
+                            bandit -r app/ -f json -o bandit-report.json || true
+                            
+                            # Dependency vulnerability scanning
+                            echo "Running dependency security scan..."
+                            safety check --json --output safety-report.json || true
+                        '''
+                    }
+                }
+            }
+            post {
+                always {
+                    archiveArtifacts artifacts: 'backend/auth-service/*-report.json', allowEmptyArchive: true
+                }
+            }
+        }
+
+        stage('Unit Tests & Coverage') {
+            steps {
+                container('python') {
+                    dir('backend/auth-service') {
+                        sh '''
+                            pip install pytest pytest-cov pytest-asyncio httpx
+                            
+                            echo "Running unit tests with coverage..."
+                            pytest tests/ \
+                                --cov=app \
+                                --cov-report=xml:coverage.xml \
+                                --cov-report=html:htmlcov \
+                                --junitxml=test-results.xml \
+                                --verbose
+                            
+                            # Coverage threshold check
+                            python -c "
+import xml.etree.ElementTree as ET
+tree = ET.parse('coverage.xml')
+coverage = float(tree.getroot().attrib['line-rate']) * 100
+print(f'Coverage: {coverage:.2f}%')
+if coverage < 80:
+    print('WARNING: Coverage below 80%')
+    exit(1)
+"
+                        '''
+                    }
+                }
+            }
+            post {
+                always {
+                    publishTestResults testResultsPattern: 'backend/auth-service/test-results.xml'
+                    publishCoverage adapters: [coberturaAdapter('backend/auth-service/coverage.xml')], sourceFileResolver: sourceFiles('STORE_LAST_BUILD')
+                    archiveArtifacts artifacts: 'backend/auth-service/htmlcov/**', allowEmptyArchive: true
+                }
+            }
+        }
+
+        stage('Build Docker Image') {
+            steps {
+                container('docker') {
+                    dir('backend/auth-service') {
+                        sh 'dockerd & > /dev/null'
+                        sleep(time: 10, unit: "SECONDS")
+                        script {
+                            def imageTag = "${env.GIT_SHA}"
+                            def dockerImage = docker.build("${IMAGE_NAME}:${imageTag}")
+                            
+                            // Also tag as latest for dev environment
+                            dockerImage.tag("${IMAGE_NAME}:latest")
+                            
+                            env.DOCKER_IMAGE_TAG = imageTag
+                        }
+                    }
+                }
+            }
+        }
+
+        stage('Push to Registry') {
+            steps {
+                container('docker') {
+                    script {
+                        docker.withRegistry("${REGISTRY_URL}", 'docker-reg') {
+                            def dockerImage = docker.image("${IMAGE_NAME}:${env.DOCKER_IMAGE_TAG}")
+                            dockerImage.push()
+                            dockerImage.push('latest')
+                        }
+                    }
+                }
+            }
+        }
+
+        stage('Deploy to Dev') {
+            steps {
+                container('helm') {
+                    withKubeConfig([
+                        credentialsId: 'k8s.dev', 
+                        serverUrl: '',
+                        namespace: 'sharednotes-dev'
+                    ]) {
+                        dir('backend/auth-service') {
+                            sh """
+                                helm upgrade --install ${APP_NAME}-dev .infra \
+                                -f .infra/values.yaml \
+                                --create-namespace \
+                                --debug \
+                                --wait \
+                                --timeout=300s
+                            """
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    post {
+        success {
+            script {
+                def messagePayload = """
+                {
+                  "username": "Jenkins Bot",
+                  "avatar_url": "${JENKINS_AVATAR}",
+                  "embeds": [{
+                    "title": "✅ Auth Service - Build & Deploy Success",
+                    "color": 3066993,
+                    "fields": [
+                      { "name": "Job", "value": "${env.JOB_NAME}", "inline": true },
+                      { "name": "Build", "value": "#${env.BUILD_NUMBER}", "inline": true },
+                      { "name": "Tag", "value": "${params.TAG}", "inline": true },
+                      { "name": "Git SHA", "value": "${env.GIT_SHA}", "inline": true },
+                      { "name": "Image", "value": "${IMAGE_NAME}:${env.DOCKER_IMAGE_TAG}", "inline": false },
+                      { "name": "Environment", "value": "Development", "inline": true },
+                      { "name": "URL", "value": "${env.BUILD_URL}", "inline": false }
+                    ],
+                    "footer": {
+                      "text": "SharedNotes Auth Service CI/CD"
+                    },
+                    "timestamp": "${new Date().format("yyyy-MM-dd'T'HH:mm:ssXXX")}"
+                  }]
+                }
+                """
+
+                if (env.DISCORD_WEBHOOK_URL) {
+                    sh """
+                    curl -X POST -H "Content-Type: application/json" \
+                         -d '${messagePayload}' \
+                         ${DISCORD_WEBHOOK_URL}
+                    """
+                }
+            }
+        }
+
+        failure {
+            script {
+                def messagePayload = """
+                {
+                  "username": "Jenkins Bot",
+                  "avatar_url": "${JENKINS_AVATAR}",
+                  "embeds": [{
+                    "title": "❌ Auth Service - Build & Deploy Failed",
+                    "color": 15158332,
+                    "fields": [
+                      { "name": "Job", "value": "${env.JOB_NAME}", "inline": true },
+                      { "name": "Build", "value": "#${env.BUILD_NUMBER}", "inline": true },
+                      { "name": "Tag", "value": "${params.TAG}", "inline": true },
+                      { "name": "Git SHA", "value": "${env.GIT_SHA}", "inline": true },
+                      { "name": "Failed Stage", "value": "${env.STAGE_NAME ?: 'Unknown'}", "inline": true },
+                      { "name": "URL", "value": "${env.BUILD_URL}", "inline": false }
+                    ],
+                    "footer": {
+                      "text": "SharedNotes Auth Service CI/CD"
+                    },
+                    "timestamp": "${new Date().format("yyyy-MM-dd'T'HH:mm:ssXXX")}"
+                  }]
+                }
+                """
+
+                if (env.DISCORD_WEBHOOK_URL) {
+                    sh """
+                    curl -X POST -H "Content-Type: application/json" \
+                         -d '${messagePayload}' \
+                         ${DISCORD_WEBHOOK_URL}
+                    """
+                }
+            }
+        }
+
+        always {
+            cleanWs()
+        }
+    }
+}

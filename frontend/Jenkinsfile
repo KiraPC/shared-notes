@@ -1,0 +1,297 @@
+pipeline {
+    agent {
+        kubernetes {
+            yaml '''
+apiVersion: v1
+kind: Pod
+spec:
+  volumes:
+    - name: build-cache
+      persistentVolumeClaim: 
+        claimName: build-cache
+  containers:
+    - name: node
+      image: node:22-alpine
+      command:
+        - cat
+      tty: true
+      volumeMounts:
+        - name: build-cache
+          mountPath: /root/.npm
+          subPath: npm
+    - name: helm
+      image: alpine/helm:latest
+      command:
+        - cat
+      tty: true
+      securityContext:
+        runAsUser: 0
+    - name: docker
+      volumeMounts:
+        - name: build-cache
+          mountPath: /var/lib/docker
+          subPath: docker
+      image: docker:latest
+      command:
+        - cat
+      tty: true
+      securityContext:
+        privileged: true
+                '''
+        }
+    }
+
+    environment {
+        DISCORD_WEBHOOK_URL = ''
+        JENKINS_AVATAR = 'https://www.jenkins.io/images/logos/jenkins/jenkins.png'
+        APP_NAME = 'sharednotes-frontend'
+        REGISTRY_URL = ''
+        IMAGE_NAME = "applications/${APP_NAME}"
+        GIT_SHA = "${env.GIT_COMMIT?.take(7) ?: 'unknown'}"
+    }
+
+    parameters {
+        gitParameter name: 'TAG',
+                     type: 'PT_BRANCH_TAG',
+                     branchFilter: 'origin/(.*)',
+                     sortMode: 'DESCENDING_SMART'
+    }
+
+    stages {
+        stage('Checkout') {
+            steps {
+                checkout scm
+                script {
+                    env.GIT_SHA = sh(
+                        returnStdout: true, 
+                        script: 'git rev-parse --short HEAD'
+                    ).trim()
+                }
+            }
+        }
+
+        stage('Install Dependencies') {
+            steps {
+                container('node') {
+                    dir('frontend') {
+                        sh '''
+                            npm ci --cache /root/.npm/_cacache
+                            echo "Dependencies installed successfully"
+                        '''
+                    }
+                }
+            }
+        }
+
+        stage('Lint & Static Analysis') {
+            steps {
+                container('node') {
+                    dir('frontend') {
+                        sh '''
+                            # ESLint for code quality
+                            echo "Running ESLint..."
+                            npm run lint || true
+                            
+                            # TypeScript type checking
+                            echo "Running TypeScript check..."
+                            npm run check
+                            
+                            # Svelte component checking
+                            echo "Running Svelte check..."
+                            npx svelte-check --tsconfig ./tsconfig.json
+                            
+                            # Security audit
+                            echo "Running security audit..."
+                            npm audit --audit-level moderate --json > audit-report.json || true
+                            
+                            # Bundle analyzer (if configured)
+                            echo "Analyzing bundle size..."
+                            npm run build -- --analyze > bundle-analysis.txt || true
+                        '''
+                    }
+                }
+            }
+            post {
+                always {
+                    archiveArtifacts artifacts: 'frontend/audit-report.json,frontend/bundle-analysis.txt', allowEmptyArchive: true
+                }
+            }
+        }
+
+        stage('Unit Tests & Coverage') {
+            steps {
+                container('node') {
+                    dir('frontend') {
+                        sh '''
+                            # Run unit tests with coverage
+                            echo "Running unit tests with coverage..."
+                            npm run test:coverage
+                            
+                            # Generate test report in JUnit format for Jenkins
+                            if [ -f "vitest.config.ts" ]; then
+                                npx vitest run --reporter=junit --outputFile=test-results.xml
+                            fi
+                            
+                            # Check coverage threshold
+                            if [ -f "coverage/coverage-summary.json" ]; then
+                                node -e "
+                                    const fs = require('fs');
+                                    const coverage = JSON.parse(fs.readFileSync('coverage/coverage-summary.json'));
+                                    const totalCoverage = coverage.total.lines.pct;
+                                    console.log(\`Total coverage: \${totalCoverage}%\`);
+                                    if (totalCoverage < 80) {
+                                        console.log('WARNING: Coverage below 80%');
+                                        process.exit(1);
+                                    }
+                                "
+                            fi
+                        '''
+                    }
+                }
+            }
+            post {
+                always {
+                    publishTestResults testResultsPattern: 'frontend/test-results.xml', allowEmptyResults: true
+                    publishCoverage adapters: [istanbulCoberturaAdapter('frontend/coverage/cobertura-coverage.xml')], sourceFileResolver: sourceFiles('STORE_LAST_BUILD')
+                    archiveArtifacts artifacts: 'frontend/coverage/**', allowEmptyArchive: true
+                }
+            }
+        }
+
+        stage('Build Docker Image') {
+            steps {
+                container('docker') {
+                    dir('frontend') {
+                        sh 'dockerd & > /dev/null'
+                        sleep(time: 10, unit: "SECONDS")
+                        script {
+                            def imageTag = "${env.GIT_SHA}"
+                            def dockerImage = docker.build("${IMAGE_NAME}:${imageTag}")
+                            
+                            // Also tag as latest for dev environment
+                            dockerImage.tag("${IMAGE_NAME}:latest")
+                            
+                            env.DOCKER_IMAGE_TAG = imageTag
+                        }
+                    }
+                }
+            }
+        }
+
+        stage('Push to Registry') {
+            steps {
+                container('docker') {
+                    script {
+                        docker.withRegistry("${REGISTRY_URL}", 'docker-reg') {
+                            def dockerImage = docker.image("${IMAGE_NAME}:${env.DOCKER_IMAGE_TAG}")
+                            dockerImage.push()
+                            dockerImage.push('latest')
+                        }
+                    }
+                }
+            }
+        }
+
+        stage('Deploy to Dev') {
+            steps {
+                container('helm') {
+                    withKubeConfig([
+                        credentialsId: 'k8s.dev', 
+                        serverUrl: '',
+                        namespace: 'sharednotes-dev'
+                    ]) {
+                        dir('frontend') {
+                            sh """
+                                helm upgrade --install ${APP_NAME}-dev .infra \
+                                -f .infra/values.yaml \
+                                --create-namespace \
+                                --debug \
+                                --wait \
+                                --timeout=300s
+                            """
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    post {
+        success {
+            script {
+                def messagePayload = """
+                {
+                  "username": "Jenkins Bot",
+                  "avatar_url": "${JENKINS_AVATAR}",
+                  "embeds": [{
+                    "title": "✅ Frontend - Build & Deploy Success",
+                    "color": 3066993,
+                    "fields": [
+                      { "name": "Job", "value": "${env.JOB_NAME}", "inline": true },
+                      { "name": "Build", "value": "#${env.BUILD_NUMBER}", "inline": true },
+                      { "name": "Tag", "value": "${params.TAG}", "inline": true },
+                      { "name": "Git SHA", "value": "${env.GIT_SHA}", "inline": true },
+                      { "name": "Image", "value": "${IMAGE_NAME}:${env.DOCKER_IMAGE_TAG}", "inline": false },
+                      { "name": "Environment", "value": "Development", "inline": true },
+                      { "name": "Framework", "value": "SvelteKit 5 + TypeScript", "inline": true },
+                      { "name": "URL", "value": "https://sharednotes-dev.local", "inline": false },
+                      { "name": "Build URL", "value": "${env.BUILD_URL}", "inline": false }
+                    ],
+                    "footer": {
+                      "text": "SharedNotes Frontend CI/CD"
+                    },
+                    "timestamp": "${new Date().format("yyyy-MM-dd'T'HH:mm:ssXXX")}"
+                  }]
+                }
+                """
+
+                if (env.DISCORD_WEBHOOK_URL) {
+                    sh """
+                    curl -X POST -H "Content-Type: application/json" \
+                         -d '${messagePayload}' \
+                         ${DISCORD_WEBHOOK_URL}
+                    """
+                }
+            }
+        }
+
+        failure {
+            script {
+                def messagePayload = """
+                {
+                  "username": "Jenkins Bot",
+                  "avatar_url": "${JENKINS_AVATAR}",
+                  "embeds": [{
+                    "title": "❌ Frontend - Build & Deploy Failed",
+                    "color": 15158332,
+                    "fields": [
+                      { "name": "Job", "value": "${env.JOB_NAME}", "inline": true },
+                      { "name": "Build", "value": "#${env.BUILD_NUMBER}", "inline": true },
+                      { "name": "Tag", "value": "${params.TAG}", "inline": true },
+                      { "name": "Git SHA", "value": "${env.GIT_SHA}", "inline": true },
+                      { "name": "Failed Stage", "value": "${env.STAGE_NAME ?: 'Unknown'}", "inline": true },
+                      { "name": "URL", "value": "${env.BUILD_URL}", "inline": false }
+                    ],
+                    "footer": {
+                      "text": "SharedNotes Frontend CI/CD"
+                    },
+                    "timestamp": "${new Date().format("yyyy-MM-dd'T'HH:mm:ssXXX")}"
+                  }]
+                }
+                """
+
+                if (env.DISCORD_WEBHOOK_URL) {
+                    sh """
+                    curl -X POST -H "Content-Type: application/json" \
+                         -d '${messagePayload}' \
+                         ${DISCORD_WEBHOOK_URL}
+                    """
+                }
+            }
+        }
+
+        always {
+            cleanWs()
+        }
+    }
+}

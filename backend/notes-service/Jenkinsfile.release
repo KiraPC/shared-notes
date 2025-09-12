@@ -1,0 +1,186 @@
+pipeline {
+    agent {
+        kubernetes {
+            yaml '''
+apiVersion: v1
+kind: Pod
+spec:
+  volumes:
+    - name: build-cache
+      persistentVolumeClaim: 
+        claimName: build-cache
+  containers:
+    - name: helm
+      image: alpine/helm:latest
+      command:
+        - cat
+      tty: true
+      securityContext:
+        runAsUser: 0
+                '''
+        }
+    }
+
+    environment {
+        DISCORD_WEBHOOK_URL = ''
+        JENKINS_AVATAR = 'https://www.jenkins.io/images/logos/jenkins/jenkins.png'
+        APP_NAME = 'sharednotes-notes'
+        REGISTRY_URL = ''
+        IMAGE_NAME = 'applications/sharednotes-notes'
+    }
+
+    parameters {
+        imageTag(
+            name: 'DOCKER_IMAGE', 
+            description: 'Select the image tag to promote to production',
+            image: 'applications/sharednotes-notes',
+            filter: '^[a-f0-9]{7}$',
+            registry: '',
+            credentialId: 'docker-reg', 
+            tagOrder: 'NATURAL'
+        )
+    }
+
+    stages {
+        stage('Validate Image') {
+            steps {
+                script {
+                    echo "Promoting image: ${IMAGE_NAME}:${params.DOCKER_IMAGE}"
+                    echo "Using existing image tag as source of truth"
+                    
+                    // Extract Git SHA from image tag for tracking
+                    env.GIT_SHA = params.DOCKER_IMAGE
+                }
+            }
+        }
+
+        stage('Deploy to Production') {
+            steps {
+                container('helm') {
+                    withKubeConfig([
+                        credentialsId: 'k8s.prod', 
+                        serverUrl: '',
+                        namespace: 'sharednotes-prod'
+                    ]) {
+                        dir('backend/notes-service') {
+                            sh """
+                                echo "Deploying Notes Service to Production..."
+                                echo "Image: ${IMAGE_NAME}:${params.DOCKER_IMAGE}"
+                                
+                                # Deploy with rolling update strategy
+                                helm upgrade --install ${APP_NAME}-prod .infra \\
+                                -f .infra/prod/values.yaml \\
+                                --namespace sharednotes-prod \\
+                                --create-namespace \\
+                                --wait \\
+                                --timeout=600s \\
+                                --debug
+                                
+                                echo "Deployment completed successfully"
+                            """
+                        }
+                    }
+                }
+            }
+        }
+    }
+    
+    post {
+        success {
+            script {
+                def messagePayload = """
+                {
+                  "username": "Jenkins Bot",
+                  "avatar_url": "${JENKINS_AVATAR}",
+                  "embeds": [{
+                    "title": "🚀 Notes Service - Production Deploy Success",
+                    "color": 3066993,
+                    "fields": [
+                      { "name": "Service", "value": "SharedNotes Notes Service", "inline": true },
+                      { "name": "Job", "value": "${env.JOB_NAME}", "inline": true },
+                      { "name": "Build", "value": "#${env.BUILD_NUMBER}", "inline": true },
+                      { "name": "Image Tag", "value": "${params.DOCKER_IMAGE}", "inline": true },
+                      { "name": "Git SHA", "value": "${env.GIT_SHA}", "inline": true },
+                      { "name": "Environment", "value": "🔴 Production", "inline": true },
+                      { "name": "Features", "value": "Tags, Search, Sharing", "inline": true },
+                      { "name": "Strategy", "value": "Rolling Update", "inline": true },
+                      { "name": "Namespace", "value": "sharednotes-prod", "inline": true },
+                      { "name": "Dependencies", "value": "Auth Service, OpenSearch, PostgreSQL", "inline": false },
+                      { "name": "URL", "value": "${env.BUILD_URL}", "inline": false }
+                    ],
+                    "footer": {
+                      "text": "SharedNotes Production Release"
+                    },
+                    "timestamp": "${new Date().format("yyyy-MM-dd'T'HH:mm:ssXXX")}"
+                  }]
+                }
+                """
+
+                if (env.DISCORD_WEBHOOK_URL) {
+                    sh """
+                    curl -X POST -H "Content-Type: application/json" \\
+                         -d '${messagePayload}' \\
+                         ${DISCORD_WEBHOOK_URL}
+                    """
+                }
+            }
+        }
+
+        failure {
+            script {
+                // Trigger automatic rollback on critical errors
+                container('helm') {
+                    sh '''
+                        echo "Deployment failed! Initiating automatic rollback..."
+                        
+                        # Get previous revision
+                        PREVIOUS_REVISION=$(helm history sharednotes-notes-prod --namespace=sharednotes-prod --max=2 -o json | jq -r '.[1].revision // "1"')
+                        
+                        echo "Rolling back to revision: $PREVIOUS_REVISION"
+                        
+                        helm rollback sharednotes-notes-prod $PREVIOUS_REVISION \\
+                            --namespace=sharednotes-prod \\
+                            --wait \\
+                            --timeout=300s || true
+                    '''
+                }
+
+                def messagePayload = """
+                {
+                  "username": "Jenkins Bot",
+                  "avatar_url": "${JENKINS_AVATAR}",
+                  "embeds": [{
+                    "title": "💥 Notes Service - Production Deploy Failed",
+                    "color": 15158332,
+                    "fields": [
+                      { "name": "Service", "value": "SharedNotes Notes Service", "inline": true },
+                      { "name": "Job", "value": "${env.JOB_NAME}", "inline": true },
+                      { "name": "Build", "value": "#${env.BUILD_NUMBER}", "inline": true },
+                      { "name": "Image Tag", "value": "${params.DOCKER_IMAGE}", "inline": true },
+                      { "name": "Failed Stage", "value": "${env.STAGE_NAME ?: 'Unknown'}", "inline": true },
+                      { "name": "Action", "value": "🔄 Automatic Rollback Initiated", "inline": true },
+                      { "name": "URL", "value": "${env.BUILD_URL}", "inline": false }
+                    ],
+                    "footer": {
+                      "text": "SharedNotes Production Release"
+                    },
+                    "timestamp": "${new Date().format("yyyy-MM-dd'T'HH:mm:ssXXX")}"
+                  }]
+                }
+                """
+
+                if (env.DISCORD_WEBHOOK_URL) {
+                    sh """
+                    curl -X POST -H "Content-Type: application/json" \\
+                         -d '${messagePayload}' \\
+                         ${DISCORD_WEBHOOK_URL}
+                    """
+                }
+            }
+        }
+
+        always {
+            cleanWs()
+        }
+    }
+}

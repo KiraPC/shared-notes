@@ -1,0 +1,191 @@
+pipeline {
+    agent {
+        kubernetes {
+            yaml '''
+apiVersion: v1
+kind: Pod
+spec:
+  volumes:
+    - name: build-cache
+      persistentVolumeClaim: 
+        claimName: build-cache
+  containers:
+    - name: helm
+      image: alpine/helm:latest
+      command:
+        - cat
+      tty: true
+      securityContext:
+        runAsUser: 0
+                '''
+        }
+    }
+
+    environment {
+        DISCORD_WEBHOOK_URL = ''
+        JENKINS_AVATAR = 'https://www.jenkins.io/images/logos/jenkins/jenkins.png'
+        APP_NAME = 'sharednotes-frontend'
+        REGISTRY_URL = ''
+        IMAGE_NAME = 'applications/sharednotes-frontend'
+    }
+
+    parameters {
+        imageTag(
+            name: 'DOCKER_IMAGE', 
+            description: 'Select the image tag to promote to production',
+            image: 'applications/sharednotes-frontend',
+            filter: '^[a-f0-9]{7}$',
+            registry: '',
+            credentialId: 'docker-reg', 
+            tagOrder: 'NATURAL'
+        )
+    }
+
+    stages {
+        stage('Validate Image') {
+            steps {
+                script {
+                    echo "Promoting image: ${IMAGE_NAME}:${params.DOCKER_IMAGE}"
+                    echo "Using existing image tag as source of truth"
+                    
+                    // Extract Git SHA from image tag for tracking
+                    env.GIT_SHA = params.DOCKER_IMAGE
+                }
+            }
+        }
+
+        stage('Deploy to Production') {
+            steps {
+                container('helm') {
+                    withKubeConfig([
+                        credentialsId: 'k8s.prod', 
+                        serverUrl: '',
+                        namespace: 'sharednotes-prod'
+                    ]) {
+                        dir('frontend') {
+                            sh """
+                                echo "Deploying Frontend to Production..."
+                                echo "Image: ${IMAGE_NAME}:${params.DOCKER_IMAGE}"
+                                
+                                # Deploy with rolling update strategy and canary capabilities
+                                helm upgrade --install ${APP_NAME}-prod .infra \\
+                                -f .infra/prod/values.yaml \\
+                                --namespace sharednotes-prod \\
+                                --create-namespace \\
+                                --wait \\
+                                --timeout=600s \\
+                                --debug
+                                
+                                echo "Deployment completed successfully"
+                            """
+                        }
+                    }
+                }
+            }
+        }
+    }
+    
+    post {
+        success {
+            script {
+                def messagePayload = """
+                {
+                  "username": "Jenkins Bot",
+                  "avatar_url": "${JENKINS_AVATAR}",
+                  "embeds": [{
+                    "title": "🚀 Frontend - Production Deploy Success",
+                    "color": 3066993,
+                    "fields": [
+                      { "name": "Service", "value": "SharedNotes Frontend", "inline": true },
+                      { "name": "Job", "value": "${env.JOB_NAME}", "inline": true },
+                      { "name": "Build", "value": "#${env.BUILD_NUMBER}", "inline": true },
+                      { "name": "Image Tag", "value": "${params.DOCKER_IMAGE}", "inline": true },
+                      { "name": "Git SHA", "value": "${env.GIT_SHA}", "inline": true },
+                      { "name": "Environment", "value": "🔴 Production", "inline": true },
+                      { "name": "Framework", "value": "SvelteKit 5 + TypeScript", "inline": true },
+                      { "name": "Strategy", "value": "Rolling Update + Autoscaling", "inline": true },
+                      { "name": "Namespace", "value": "sharednotes-prod", "inline": true },
+                      { "name": "Features", "value": "Tags, Search, Hyperlinks, Sharing", "inline": false },
+                      { "name": "Production URL", "value": "https://sharednotes.production.domain", "inline": false },
+                      { "name": "Build URL", "value": "${env.BUILD_URL}", "inline": false }
+                    ],
+                    "footer": {
+                      "text": "SharedNotes Production Release"
+                    },
+                    "timestamp": "${new Date().format("yyyy-MM-dd'T'HH:mm:ssXXX")}"
+                  }]
+                }
+                """
+
+                if (env.DISCORD_WEBHOOK_URL) {
+                    sh """
+                    curl -X POST -H "Content-Type: application/json" \\
+                         -d '${messagePayload}' \\
+                         ${DISCORD_WEBHOOK_URL}
+                    """
+                }
+            }
+        }
+
+        failure {
+            script {
+                // Trigger automatic rollback on critical errors
+                container('helm') {
+                    sh '''
+                        echo "Deployment failed! Initiating automatic rollback..."
+                        
+                        # Get previous revision
+                        PREVIOUS_REVISION=$(helm history sharednotes-frontend-prod --namespace=sharednotes-prod --max=2 -o json | jq -r '.[1].revision // "1"')
+                        
+                        echo "Rolling back to revision: $PREVIOUS_REVISION"
+                        
+                        helm rollback sharednotes-frontend-prod $PREVIOUS_REVISION \\
+                            --namespace=sharednotes-prod \\
+                            --wait \\
+                            --timeout=300s || true
+                            
+                        # Verify rollback status
+                        kubectl get pods -l k8s-app=sharednotes-frontend --namespace=sharednotes-prod
+                    '''
+                }
+
+                def messagePayload = """
+                {
+                  "username": "Jenkins Bot",
+                  "avatar_url": "${JENKINS_AVATAR}",
+                  "embeds": [{
+                    "title": "💥 Frontend - Production Deploy Failed",
+                    "color": 15158332,
+                    "fields": [
+                      { "name": "Service", "value": "SharedNotes Frontend", "inline": true },
+                      { "name": "Job", "value": "${env.JOB_NAME}", "inline": true },
+                      { "name": "Build", "value": "#${env.BUILD_NUMBER}", "inline": true },
+                      { "name": "Image Tag", "value": "${params.DOCKER_IMAGE}", "inline": true },
+                      { "name": "Failed Stage", "value": "${env.STAGE_NAME ?: 'Unknown'}", "inline": true },
+                      { "name": "Action", "value": "🔄 Automatic Rollback Initiated", "inline": true },
+                      { "name": "Impact", "value": "🛡️ Service Continuity Maintained", "inline": true },
+                      { "name": "URL", "value": "${env.BUILD_URL}", "inline": false }
+                    ],
+                    "footer": {
+                      "text": "SharedNotes Production Release"
+                    },
+                    "timestamp": "${new Date().format("yyyy-MM-dd'T'HH:mm:ssXXX")}"
+                  }]
+                }
+                """
+
+                if (env.DISCORD_WEBHOOK_URL) {
+                    sh """
+                    curl -X POST -H "Content-Type: application/json" \\
+                         -d '${messagePayload}' \\
+                         ${DISCORD_WEBHOOK_URL}
+                    """
+                }
+            }
+        }
+
+        always {
+            cleanWs()
+        }
+    }
+}

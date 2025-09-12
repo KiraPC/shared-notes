@@ -1,0 +1,51 @@
+apiVersion: v1
+appVersion: "1.0.0"
+description: Production values for SharedNotes Notes Service
+name: sharednotes-notes
+version: 0.1.0
+
+replicaCount: 3
+
+image:
+  repository: $$REGISTRY/applications/sharednotes-notes
+  pullPolicy: Always
+  tag: latest
+
+resources:
+  limits:
+    cpu: 1000m
+    memory: 2Gi
+  requests:
+    cpu: 500m
+    memory: 1Gi
+
+env:
+  - name: DEBUG
+    value: "false"
+  - name: ENVIRONMENT
+    value: "production"
+  - name: LOG_LEVEL
+    value: "INFO"
+  - name: JWT_SECRET_KEY
+    valueFrom:
+      secretKeyRef:
+        name: sharednotes-secret
+        key: SECRET_KEY
+  - name: DATABASE_URL
+    valueFrom:
+      secretKeyRef:
+        name: sharednotes-secret
+        key: NOTES_DATABASE_URL
+
+configMap:
+  AUTH_SERVICE_URL: "http://sharednotes-auth:8001"
+  OPENSEARCH_HOST: "opensearch-prod"
+  OPENSEARCH_PORT: "9200"
+  ALLOWED_HOSTS: '["sharednotes.com", "api.sharednotes.com"]'
+  CORS_ORIGINS: '["https://sharednotes.com", "https://app.sharednotes.com"]'
+
+autoscaling:
+  enabled: true
+  minReplicas: 3
+  maxReplicas: 25
+  targetCPUUtilizationPercentage: 65
