@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import { goto } from '$app/navigation';
+	import LinkifiedText from '$lib/components/LinkifiedText.svelte';
 
 	let { data, form } = $props();
 
@@ -316,9 +317,10 @@ You can add:
 					<div class="prose prose-lg prose-gray dark:prose-invert max-w-none">
 						{#if data.note.content}
 							<div class="bg-gray-50 dark:bg-gray-800/50 rounded-xl p-6 border border-gray-200 dark:border-gray-700">
-								<div class="whitespace-pre-wrap text-gray-800 dark:text-gray-200 leading-relaxed font-mono text-base">
-									{data.note.content}
-								</div>
+								<LinkifiedText 
+									text={data.note.content} 
+									class="whitespace-pre-wrap text-gray-800 dark:text-gray-200 leading-relaxed font-mono text-base"
+								/>
 							</div>
 						{:else}
 							<div class="text-center py-12">

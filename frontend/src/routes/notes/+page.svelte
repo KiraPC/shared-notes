@@ -2,6 +2,7 @@
 	import { goto } from '$app/navigation';
 	import { enhance } from '$app/forms';
 	import SearchModal from '$lib/components/SearchModal.svelte';
+	import LinkifiedText from '$lib/components/LinkifiedText.svelte';
 	
 	let { data, form } = $props();
 	
@@ -241,7 +242,10 @@
 								</div>
 							</div>
 							<p class="note-content">
-								{note.content || 'No content'}
+								<LinkifiedText 
+									text={note.content || 'No content'} 
+									class="whitespace-pre-wrap text-gray-600 dark:text-gray-300 leading-relaxed"
+								/>
 							</p>
 							<div class="note-footer">
 								<div class="note-footer-left">
@@ -297,7 +301,10 @@
 								</div>
 							</div>
 							<p class="note-content">
-								{note.content || 'No content'}
+								<LinkifiedText 
+									text={note.content || 'No content'} 
+									class="whitespace-pre-wrap text-gray-600 dark:text-gray-300 leading-relaxed"
+								/>
 							</p>
 							<div class="note-footer">
 								<span class="note-type shared">Shared with me</span>

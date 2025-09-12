@@ -177,27 +177,6 @@ npm run dev
 - **Auth API**: <http://localhost:8001/docs>
 - **Notes API**: <http://localhost:8002/docs>
 
-## 🐳 Docker Configuration
-
-### Development Environment
-
-```bash
-docker compose -f docker-compose.dev.yml up
-```
-
-Features:
-
-- Hot reload for all services
-- Volume mounting for development
-- Separate PostgreSQL instances
-- Health checks for all services
-
-### Production Environment
-
-```bash
-docker compose -f docker-compose.prod.yml up
-```
-
 ## 📊 Project Structure
 
 ```text
