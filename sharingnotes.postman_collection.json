@@ -1,0 +1,677 @@
+{
+	"info": {
+		"_postman_id": "e25f7714-9652-463c-b9c6-6d576d265f54",
+		"name": "Note Sharing App",
+		"description": "Collection per testare l'applicazione di note condivise",
+		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+		"_exporter_id": "3842398"
+	},
+	"item": [
+		{
+			"name": "Users",
+			"item": [
+				{
+					"name": "Create User Pippo",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{ \"username\": \"pippo\", \"password\": \"pippo123\", \"email\": \"pippo@mail.com\" }"
+						},
+						"url": {
+							"raw": "{{authUrl}}/api/v1/users",
+							"host": [
+								"{{authUrl}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"users"
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Create User Pluto",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{ \"username\": \"pluto\", \"password\": \"pluto123\", \"email\": \"pluto@mail.com\" }"
+						},
+						"url": {
+							"raw": "{{authUrl}}/api/v1/users",
+							"host": [
+								"{{authUrl}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"users"
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Create User Paperino",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{ \"username\": \"paperino\", \"password\": \"paperino123\", \"email\": \"paperino@mail.com\" }"
+						},
+						"url": {
+							"raw": "{{authUrl}}/api/v1/users",
+							"host": [
+								"{{authUrl}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"users"
+							]
+						}
+					},
+					"response": []
+				}
+			]
+		},
+		{
+			"name": "Auth",
+			"item": [
+				{
+					"name": "Login Pippo",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.collectionVariables.set(\"pippoToken\", pm.response.json().tokens.access_token);"
+								],
+								"type": "text/javascript",
+								"packages": {}
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{ \"username\": \"pippo\", \"password\": \"pippo123\" }"
+						},
+						"url": {
+							"raw": "{{authUrl}}/api/v1/sessions",
+							"host": [
+								"{{authUrl}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"sessions"
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Login Pluto",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.collectionVariables.set(\"plutoToken\", pm.response.json().tokens.access_token);"
+								],
+								"type": "text/javascript",
+								"packages": {}
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{ \"username\": \"pluto\", \"password\": \"pluto123\" }"
+						},
+						"url": {
+							"raw": "{{authUrl}}/api/v1/sessions",
+							"host": [
+								"{{authUrl}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"sessions"
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Login Paperino",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.collectionVariables.set(\"paperinoToken\", pm.response.json().tokens.access_token);"
+								],
+								"type": "text/javascript",
+								"packages": {}
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{ \"username\": \"paperino\", \"password\": \"paperino123\" }"
+						},
+						"url": {
+							"raw": "{{authUrl}}/api/v1/sessions",
+							"host": [
+								"{{authUrl}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"sessions"
+							]
+						}
+					},
+					"response": []
+				}
+			]
+		},
+		{
+			"name": "Notes",
+			"item": [
+				{
+					"name": "Pippo - Create Note 1",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.collectionVariables.set(\"pippoShareNoteId\", pm.response.json().id);"
+								],
+								"type": "text/javascript",
+								"packages": {}
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							},
+							{
+								"key": "Authorization",
+								"value": "Bearer {{pippoToken}}"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{ \"title\": \"Nota Pippo 1\", \"content\": \"Testo della prima nota di Pippo\", \"tag_names\": [\"work\"] }"
+						},
+						"url": {
+							"raw": "{{notesUrl}}/api/v1/notes",
+							"host": [
+								"{{notesUrl}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"notes"
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Pippo - Create Note 2",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							},
+							{
+								"key": "Authorization",
+								"value": "Bearer {{pippoToken}}"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{ \"title\": \"Nota Pippo 2\", \"content\": \"Seconda nota di Pippo con link http://example.com\", \"tag_names\": [\"personal\"] }"
+						},
+						"url": {
+							"raw": "{{notesUrl}}/api/v1/notes",
+							"host": [
+								"{{notesUrl}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"notes"
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Pippo - Create Note 3",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							},
+							{
+								"key": "Authorization",
+								"value": "Bearer {{pippoToken}}"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{ \"title\": \"Nota Pippo 3\", \"content\": \"Terza nota di Pippo con link http://example.com\", \"tag_names\": [\"personal\"] }"
+						},
+						"url": {
+							"raw": "{{notesUrl}}/api/v1/notes",
+							"host": [
+								"{{notesUrl}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"notes"
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Pippo - Create Note 4",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							},
+							{
+								"key": "Authorization",
+								"value": "Bearer {{pippoToken}}"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{ \"title\": \"Nota Pippo 4\", \"content\": \"Quarta nota di Pippo con link http://example.com\", \"tag_names\": [\"personal\"] }"
+						},
+						"url": {
+							"raw": "{{notesUrl}}/api/v1/notes",
+							"host": [
+								"{{notesUrl}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"notes"
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Pluto - Create Note 1",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							},
+							{
+								"key": "Authorization",
+								"value": "Bearer {{plutoToken}}"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{ \"title\": \"Nota Pluto 1\", \"content\": \"Prima nota di Pluto\", \"tag_names\": [\"project\"] }"
+						},
+						"url": {
+							"raw": "{{notesUrl}}/api/v1/notes",
+							"host": [
+								"{{notesUrl}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"notes"
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Pluto - Create Note 2",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							},
+							{
+								"key": "Authorization",
+								"value": "Bearer {{plutoToken}}"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{ \"title\": \"Nota Pluto 2\", \"content\": \"Seconda nota di Pluto\", \"tag_names\": [\"project\"] }"
+						},
+						"url": {
+							"raw": "{{notesUrl}}/api/v1/notes",
+							"host": [
+								"{{notesUrl}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"notes"
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Pluto - Create Note 3",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							},
+							{
+								"key": "Authorization",
+								"value": "Bearer {{plutoToken}}"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{ \"title\": \"Nota Pluto 3\", \"content\": \"Terza nota di Pluto\", \"tag_names\": [\"project\"] }"
+						},
+						"url": {
+							"raw": "{{notesUrl}}/api/v1/notes",
+							"host": [
+								"{{notesUrl}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"notes"
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Paperino - Create Note 1",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.collectionVariables.set(\"paperinoShareNoteId\", pm.response.json().id);"
+								],
+								"type": "text/javascript",
+								"packages": {}
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							},
+							{
+								"key": "Authorization",
+								"value": "Bearer {{paperinoToken}}"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{ \"title\": \"Nota Paperino 1\", \"content\": \"Nota di Paperino condivisa con Pippo\", \"tag_names\": [\"shared\"] }"
+						},
+						"url": {
+							"raw": "{{notesUrl}}/api/v1/notes",
+							"host": [
+								"{{notesUrl}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"notes"
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Paperino - Create Note 2",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							},
+							{
+								"key": "Authorization",
+								"value": "Bearer {{paperinoToken}}"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{ \"title\": \"Nota Paperino 2\", \"content\": \"Seconda Nota Paperino\", \"tag_names\": [\"shared\"] }"
+						},
+						"url": {
+							"raw": "{{notesUrl}}/api/v1/notes",
+							"host": [
+								"{{notesUrl}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"notes"
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Paperino - Create Note 3",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							},
+							{
+								"key": "Authorization",
+								"value": "Bearer {{paperinoToken}}"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{ \"title\": \"Nota Paperino 3\", \"content\": \"Terza Nota di Paperino\", \"tag_names\": [\"shared\"] }"
+						},
+						"url": {
+							"raw": "{{notesUrl}}/api/v1/notes",
+							"host": [
+								"{{notesUrl}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"notes"
+							]
+						}
+					},
+					"response": []
+				}
+			]
+		},
+		{
+			"name": "Shares",
+			"item": [
+				{
+					"name": "Pippo - Share Note with Pluto",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							},
+							{
+								"key": "Authorization",
+								"value": "Bearer {{pippoToken}}"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{ \"shared_with_username\": \"pluto\" }"
+						},
+						"url": {
+							"raw": "{{notesUrl}}/api/v1/notes/{{pippoShareNoteId}}/shares",
+							"host": [
+								"{{notesUrl}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"notes",
+								"{{pippoShareNoteId}}",
+								"shares"
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Paperino - Share Note with Pippo",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							},
+							{
+								"key": "Authorization",
+								"value": "Bearer {{paperinoToken}}"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{ \"shared_with_username\": \"pippo\" }"
+						},
+						"url": {
+							"raw": "{{notesUrl}}/api/v1/notes/{{paperinoShareNoteId}}/shares",
+							"host": [
+								"{{notesUrl}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"notes",
+								"{{paperinoShareNoteId}}",
+								"shares"
+							]
+						}
+					},
+					"response": []
+				}
+			]
+		}
+	],
+	"variable": [
+		{
+			"key": "authUrl",
+			"value": "http://localhost:8000"
+		},
+		{
+			"key": "notesUrl",
+			"value": "http://localhost:8001"
+		},
+		{
+			"key": "pippoToken",
+			"value": ""
+		},
+		{
+			"key": "plutoToken",
+			"value": ""
+		},
+		{
+			"key": "paperinoToken",
+			"value": ""
+		},
+		{
+			"key": "pippoShareNoteId",
+			"value": ""
+		},
+		{
+			"key": "paperinoShareNoteId",
+			"value": ""
+		}
+	]
+}
