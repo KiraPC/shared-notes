@@ -4,7 +4,7 @@ Structured JSON Logging Configuration for Notes Service
 
 import logging
 import sys
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Any, Dict
 from pythonjsonlogger import jsonlogger
 
@@ -29,7 +29,7 @@ class CustomJsonFormatter(jsonlogger.JsonFormatter):
             log_record['ms-name'] = 'notes-service'
         
         # Add timestamp in ISO format
-        log_record['timestamp'] = datetime.now(datetime.UTC).isoformat() + 'Z'
+        log_record['timestamp'] = datetime.now(timezone.utc).isoformat() + 'Z'
         
         # Add level name
         log_record['level'] = record.levelname

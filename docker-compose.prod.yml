@@ -1,0 +1,266 @@
+services:
+  # PostgreSQL Database for Auth Service
+  postgres-users:
+    image: postgres:15-alpine
+    container_name: notes-postgres-users-prod
+    environment:
+      POSTGRES_DB: sharednotes_auth
+      POSTGRES_USER_FILE: /run/secrets/postgres_user
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
+      POSTGRES_INITDB_ARGS: "--encoding=UTF-8"
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_users_data:/var/lib/postgresql/data
+    secrets:
+      - postgres_user
+      - postgres_password
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $(cat /run/secrets/postgres_user) -d sharednotes_auth"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - notes-network
+    restart: unless-stopped
+
+  # PostgreSQL Database for Notes Service
+  postgres-notes:
+    image: postgres:15-alpine
+    container_name: notes-postgres-notes-prod
+    environment:
+      POSTGRES_DB: sharednotes_notes
+      POSTGRES_USER_FILE: /run/secrets/postgres_user
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
+      POSTGRES_INITDB_ARGS: "--encoding=UTF-8"
+    ports:
+      - "5433:5432"
+    volumes:
+      - postgres_notes_data:/var/lib/postgresql/data
+    secrets:
+      - postgres_user
+      - postgres_password
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $(cat /run/secrets/postgres_user) -d sharednotes_notes"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - notes-network
+    restart: unless-stopped
+
+  # Authentication Service
+  auth-service:
+    build:
+      context: ./backend/auth-service
+      dockerfile: Dockerfile
+    container_name: notes-auth-service-prod
+    environment:
+      - NODE_ENV=production
+      - DEBUG=false
+      - PORT=8001
+      - HOST=0.0.0.0
+      - ALLOWED_HOSTS=["notes.pcarbone.it", "localhost"]
+      - POSTGRES_HOST=postgres-users
+      - POSTGRES_PORT=5432
+      - POSTGRES_DB=sharednotes_auth
+      - POSTGRES_USER_FILE=/run/secrets/postgres_user
+      - POSTGRES_PASSWORD_FILE=/run/secrets/postgres_password
+      - SECRET_KEY_FILE=/run/secrets/jwt_secret
+      - BCRYPT_ROUNDS_FILE=/run/secrets/bcrypt_rounds
+    secrets:
+      - postgres_user
+      - postgres_password
+      - jwt_secret
+      - bcrypt_rounds
+    ports:
+      - "8001:8001"
+    depends_on:
+      postgres-users:
+        condition: service_healthy
+      fluent-bit:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8001/health/"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+    networks:
+      - notes-network
+    restart: unless-stopped
+    logging:
+      driver: fluentd
+      options:
+        fluentd-address: localhost:24224
+        tag: docker.auth-service.prod
+        fluentd-async: "true"
+    command: >
+      sh -c "python -c 'from main import init_db; init_db()' &&
+             uvicorn main:app --host 0.0.0.0 --port 8001"
+
+  # Notes Service
+  notes-service:
+    build:
+      context: ./backend/notes-service
+      dockerfile: Dockerfile
+    container_name: notes-notes-service-prod
+    environment:
+      - NODE_ENV=production
+      - AUTH_SERVICE_URL=http://auth-service:8001
+      - DEBUG=false
+      - PORT=8002
+      - HOST=0.0.0.0
+      - ALLOWED_HOSTS=["notes.pcarbone.it", "localhost"]
+      - POSTGRES_HOST=postgres-notes
+      - POSTGRES_PORT=5432
+      - POSTGRES_DB=sharednotes_notes
+      - POSTGRES_USER_FILE=/run/secrets/postgres_user
+      - POSTGRES_PASSWORD_FILE=/run/secrets/postgres_password
+      - JWT_SECRET_KEY_FILE=/run/secrets/jwt_secret
+    secrets:
+      - postgres_user
+      - postgres_password
+      - jwt_secret
+    ports:
+      - "8002:8002"
+    depends_on:
+      postgres-notes:
+        condition: service_healthy
+      auth-service:
+        condition: service_healthy
+      fluent-bit:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8002/health/"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+    networks:
+      - notes-network
+    restart: unless-stopped
+    logging:
+      driver: fluentd
+      options:
+        fluentd-address: localhost:24224
+        tag: docker.notes-service.prod
+        fluentd-async: "true"
+    command: >
+      sh -c "python -c 'from main import init_db; init_db()' &&
+             uvicorn main:app --host 0.0.0.0 --port 8002"
+
+  # Frontend Application
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      target: production
+    container_name: notes-frontend-prod
+    environment:
+      - NODE_ENV=production
+      - PUBLIC_AUTH_API_URL=http://auth-service:8001/api/v1
+      - PUBLIC_NOTES_API_URL=http://notes-service:8002/api/v1
+      - VITE_APP_NAME=SharedNotes
+      - PORT=3000
+      - ORIGIN=https://notes.pcarbone.it
+    ports:
+      - "3000:3000"
+    depends_on:
+      - auth-service
+      - notes-service
+      - fluent-bit
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
+    networks:
+      - notes-network
+    restart: unless-stopped
+    logging:
+      driver: fluentd
+      options:
+        fluentd-address: localhost:24224
+        tag: docker.frontend.prod
+        fluentd-async: "true"
+
+  # OpenSearch for search and analytics
+  opensearch:
+    image: opensearchproject/opensearch:2.11.0
+    container_name: notes-opensearch-prod
+    environment:
+      - cluster.name=notes-cluster-prod
+      - node.name=notes-node-prod
+      - discovery.type=single-node
+      - bootstrap.memory_lock=true
+      - "OPENSEARCH_JAVA_OPTS=-Xms1g -Xmx1g"
+      - "DISABLE_INSTALL_DEMO_CONFIG=true"
+      - "DISABLE_SECURITY_PLUGIN=true"
+    ulimits:
+      memlock:
+        soft: -1
+        hard: -1
+    volumes:
+      - opensearch_data:/usr/share/opensearch/data
+    ports:
+      - "9200:9200"
+      - "9300:9300"
+    networks:
+      - notes-network
+    restart: unless-stopped
+
+  # OpenSearch Dashboards for visualization
+  opensearch-dashboards:
+    image: opensearchproject/opensearch-dashboards:2.11.0
+    container_name: notes-dashboards-prod
+    ports:
+      - "5601:5601"
+    environment:
+      - 'OPENSEARCH_HOSTS=["http://opensearch:9200"]'
+      - "DISABLE_SECURITY_DASHBOARDS_PLUGIN=true"
+    depends_on:
+      - opensearch
+    networks:
+      - notes-network
+    restart: unless-stopped
+
+  # Fluent Bit for log collection and forwarding
+  fluent-bit:
+    image: fluent/fluent-bit:2.2.0
+    container_name: notes-fluent-bit-prod
+    ports:
+      - "2020:2020"  # HTTP monitoring
+      - "24224:24224"  # Fluentd forward protocol
+    volumes:
+      - ./fluent-bit/fluent-bit.conf:/fluent-bit/etc/fluent-bit.conf
+      - ./fluent-bit/parsers.conf:/fluent-bit/etc/parsers.conf
+    depends_on:
+      - opensearch
+    networks:
+      - notes-network
+    restart: unless-stopped
+
+volumes:
+  postgres_users_data:
+    driver: local
+  postgres_notes_data:
+    driver: local
+  opensearch_data:
+    driver: local
+
+networks:
+  notes-network:
+    driver: bridge
+    name: sharednotes-prod-network
+
+secrets:
+  postgres_user:
+    file: ./secrets/postgres_user.txt
+  postgres_password:
+    file: ./secrets/postgres_password.txt
+  jwt_secret:
+    file: ./secrets/jwt_secret.txt
+  bcrypt_rounds:
+    file: ./secrets/bcrypt_rounds.txt

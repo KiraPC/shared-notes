@@ -18,6 +18,7 @@ Notes management and sharing microservice for the SharedNotes system.
 
 ```text
 notes-service/
+├── .infra/             # Helm templates for k8s deploy
 ├── app/
 │   ├── core/           # Configuration, database, JWT validation, logging
 │   ├── middleware/     # Request logging and monitoring
@@ -30,6 +31,8 @@ notes-service/
 ├── main.py             # FastAPI application entry point
 ├── requirements.txt    # Python dependencies
 ├── Dockerfile         # Container configuration
+├── Jenkinsfile         # Build pipeline
+├── Jenkinsfile.release # Release pipeline
 └── .env.example       # Environment variables template
 ```
 

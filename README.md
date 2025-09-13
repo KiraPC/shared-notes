@@ -1,4 +1,4 @@
-# SharedNotes - Collaborative Note-Taking Platform
+# SharedNotes
 
 A modern, full-stack note-taking application built with microservices architecture.
 
@@ -18,22 +18,47 @@ This project consists of three main services:
 ### Architecture Overview
 
 ```text
-┌─────────────┐    ┌─────────────┐    ┌─────────────┐
-│   Frontend  │───▶│ Fluent Bit  │───▶│ OpenSearch  │
-│  (SvelteKit)│    │(Log Forward)│    │  (Storage)  │
-└─────────────┘    └─────────────┘    └─────────────┘
-       │                   ▲                   │
-       ▼                   │                   ▼
-┌─────────────┐    ┌─────────────┐    ┌─────────────┐
-│Auth Service │───▶│             │    │ Dashboards  │
-│  (FastAPI)  │    │             │    │(Kibana-like)│
-└─────────────┘    │             │    └─────────────┘
-       │           │             │
-       ▼           │             │
-┌─────────────┐    │             │
-│Notes Service│───▶│             │
-│  (FastAPI)  │    │             │
-└─────────────┘    └─────────────┘
+                                                       ┌─────────────┐
+            ┌─────────────────┐                        │             │
+            │                 │                        │             │
+            │    Frontend     ├────────────────────────►             │
+            │                 │                        │             │
+            └───────────────┬┬┘     ┌─────────────┐    │             │
+                            ││      │             │    │             │
+                            │└──────►     Auth    ├────►             │
+                            │       │             │    │             │
+                            │       └───────┬─────┘    │             │
+                            │               │          │             │
+                            │         ┌─────▼────┐     │    Fluent   │
+                            │         │          │     │     Bit     │
+                            │         │ Postgres │     │             │
+                            │         │  Auth    │     │             │
+                            │         └──────────┘     │             │
+                            │                          │             │
+┌──────────┐         ┌──────▼──────────┐               │             │
+│ Postgres │         │                 │               │             │
+│   Note   ◄─────────┤    Notes        ├───────────────►             │
+│          │         │                 │               │             │
+└────┬─────┘         └─────────────────┘               │             │
+     │                                                 │             │
+     │                                                 └─────────────┘
+     │                                                        │       
+     │                                                        │       
+     │                                                        │       
+     │               ┌────────────────────────────────────────▼──────┐
+     │               │                                               │
+     └───────────────►                  OpenSearch                   │
+                     │                                               │
+                     │                                               │
+                     └───────────────────────────────────────────────┘
+                                             ▲                        
+                                             │                        
+                                             │                        
+                                   ┌─────────┴───────┐                
+                                   │                 │                
+                                   │    Dashboard    │                
+                                   │                 │                
+                                   └─────────────────┘                          
 ```
 
 ### Structured JSON Logging
@@ -84,7 +109,7 @@ Each service has unique identifiers for log aggregation:
 ```bash
 # Clone the repository
 git clone <repository-url>
-cd dtd-assestments
+cd shared-notes
 
 # Start all services
 docker compose -f docker-compose.dev.yml up
@@ -180,7 +205,7 @@ npm run dev
 ## 📊 Project Structure
 
 ```text
-dtd-assestments/
+shared-notes/
 ├── backend/
 │   ├── auth-service/          # Authentication microservice
 │   │   ├── .infra/            # Kubernetes Helm charts
@@ -206,10 +231,10 @@ dtd-assestments/
 │   ├── parsers.conf           # Log parsing rules
 │   └── k8s/                   # Kubernetes logging config
 │       ├── fluent-bit.conf    # K8s Fluent Bit configuration
-│       └── parsers.conf       # K8s log parsing rules
 ├── volumes/                   # Docker volumes (development only)
 ├── sharingnotes.postman_collection.json # API testing collection
 ├── docker-compose.dev.yml     # Development environment only
+├── docker-compose.prod.yml    # Docker Compose file for running the application in production (as an alternative to Kubernetes deployment)
 └── README.md                  # This file
 ```
 
@@ -265,7 +290,7 @@ npm run test
 - **Local Development**: Docker & Docker Compose
 - **Production Orchestration**: Kubernetes cluster
 - **CI/CD**: Jenkins pipelines with Git integration
-- **Container Registry**: OVH Container Registry
+- **Container Registry**: Private Container Registry
 - **Package Management**: Helm charts for Kubernetes deployment
 - **Networking**: Kubernetes Ingress with SSL/TLS
 - **Log Pipeline**: Container → Fluent Bit → OpenSearch → Dashboards

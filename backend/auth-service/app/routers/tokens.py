@@ -78,7 +78,7 @@ async def create_access_token(
     
     return TokenResponse(
         access_token=new_access_token,
-        refresh_token=refresh_data.refresh_token,  # Same refresh token
-        session_id=db_token.id,  # Include the session ID
+        refresh_token=refresh_data.refresh_token,
+        session_id=db_token.id,
         expires_in=settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60
     )

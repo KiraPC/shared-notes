@@ -42,8 +42,8 @@ WORKDIR /app
 # Copy package files
 COPY package*.json ./
 
-# Install dependencies
-RUN npm ci --only=production
+# Install dependencies (include dev dependencies for build)
+RUN npm ci
 
 # Copy source code
 COPY . .
@@ -65,9 +65,11 @@ RUN adduser --system --uid 1001 sveltekit
 WORKDIR /app
 
 # Copy built application from builder stage
-COPY --from=builder --chown=sveltekit:nodejs /app/build ./build
+COPY --from=builder --chown=sveltekit:nodejs /app/build ./
 COPY --from=builder --chown=sveltekit:nodejs /app/package*.json ./
-COPY --from=builder --chown=sveltekit:nodejs /app/node_modules ./node_modules
+
+# Install only production dependencies
+RUN npm ci --omit=dev && npm cache clean --force
 
 # Switch to non-root user
 USER sveltekit
@@ -85,4 +87,4 @@ HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
   CMD curl -f http://localhost:3000/health || exit 1
 
 # Start the application
-CMD ["node", "build/index.js"]
+CMD ["node", "index.js"]

@@ -17,6 +17,7 @@ Authentication and user management microservice for the SharedNotes system.
 
 ```text
 auth-service/
+├── .infra/             # Helm templates for k8s deploy
 ├── app/
 │   ├── core/           # Configuration, database, security, logging
 │   ├── middleware/     # Request logging and monitoring
@@ -27,8 +28,10 @@ auth-service/
 ├── tests/              # Test suite
 ├── main.py             # FastAPI application entry point
 ├── requirements.txt    # Python dependencies
-├── Dockerfile         # Container configuration
-└── .env.example       # Environment variables template
+├── Dockerfile          # Container configuration
+├── Jenkinsfile         # Build pipeline
+├── Jenkinsfile.release # Release pipeline
+└── .env.example        # Environment variables template
 ```
 
 ## 📊 Structured Logging
@@ -232,7 +235,6 @@ LOG_LEVEL=INFO
 
 ### 🚧 Todo/Future Enhancements
 
-- [ ] Rate limiting implementation
 - [ ] Email verification system
 - [ ] Password reset functionality
 - [ ] OAuth2 integration (Google, GitHub)
@@ -240,7 +242,6 @@ LOG_LEVEL=INFO
 - [ ] User roles and permissions
 - [ ] Account lockout after failed attempts
 - [ ] Two-factor authentication (2FA)
-- [ ] Advanced alerting based on log patterns
 
 ## 🏗️ Architecture Flow
 

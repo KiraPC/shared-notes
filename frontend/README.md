@@ -11,6 +11,29 @@ Modern web application for the SharedNotes system built with SvelteKit and TypeS
 - **API Integration**: Type-safe API clients with full TypeScript support
 - **Build Tool**: Vite with HMR (Hot Module Replacement)
 
+## 📁 Project Structure
+
+```text
+frontend/
+├── .infra/             # Helm templates for k8s deploy
+├── public/            # Static assets (favicon, robots.txt, etc.)
+├── src/
+│   ├── lib/           # Shared utilities, API clients, logger, text utils
+│   ├── components/    # Svelte components (UI, forms, layout)
+│   ├── routes/        # SvelteKit routes (pages, endpoints)
+│   ├── styles/        # TailwindCSS and global styles
+│   ├── tests/         # Unit and integration tests (Vitest)
+│   └── app.d.ts       # TypeScript app definitions
+├── static/            # Static files served at root
+├── package.json       # NPM dependencies and scripts
+├── svelte.config.js   # SvelteKit configuration
+├── tailwind.config.js # TailwindCSS configuration
+├── vite.config.ts     # Vite build configuration
+├── Jenkinsfile         # Build pipeline
+├── Jenkinsfile.release # Release pipeline
+└── Dockerfile         # Container configuration
+```
+
 ## 🚀 Quick Start
 
 ### Prerequisites
@@ -64,7 +87,6 @@ docker compose -f docker-compose.dev.yml up -d
 - **Light Mode**: Clean, modern interface
 - **Dark Mode**: Eye-friendly dark theme
 - **Responsive**: Mobile-first design approach
-- **Accessibility**: ARIA labels, keyboard navigation
 
 ## 🔐 Authentication Flow
 
@@ -160,23 +182,6 @@ npm run lint
 npm run dev
 ```
 
-## 🎯 API Integration
-
-### Type-Safe API Clients
-
-```typescript
-// Fully typed API responses
-const result = await NotesAPI.getMyNotes(cookies, fetch);
-if (result.data) {
-  const notes: Note[] = result.data; // ✅ Fully typed
-}
-
-// Automatic error handling
-if (result.error) {
-  console.error('API Error:', result.error);
-}
-```
-
 ### Authentication Integration
 
 - **Automatic Token Refresh**: Guard pattern implementation
@@ -213,11 +218,4 @@ if (result.error) {
                    │Notes Service│
                    │  (FastAPI)  │
                    └─────────────┘
-```
-
-### Build Optimization
-
-```bash
-# Production build with optimizations
-npm run build
 ```
