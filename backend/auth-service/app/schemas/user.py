@@ -2,7 +2,7 @@
 Pydantic schemas for user management
 """
 
-from pydantic import BaseModel, EmailStr, Field
+from pydantic import BaseModel, EmailStr, Field, ConfigDict
 from typing import Optional
 from datetime import datetime
 
@@ -27,6 +27,8 @@ class UserUpdate(BaseModel):
 
 class UserResponse(BaseModel):
     """Schema for public user data"""
+    model_config = ConfigDict(from_attributes=True)
+    
     id: int
     username: str
     email: str
@@ -35,9 +37,6 @@ class UserResponse(BaseModel):
     is_verified: bool
     created_at: datetime
     updated_at: Optional[datetime]
-
-    class Config:
-        from_attributes = True
 
 class UserInDB(UserResponse):
     """Complete user schema for internal use"""

@@ -3,10 +3,16 @@ Application configuration
 """
 
 from pydantic_settings import BaseSettings
+from pydantic import ConfigDict
 from typing import List
 
 class Settings(BaseSettings):
     """Application settings"""
+    
+    model_config = ConfigDict(
+        env_file=".env",
+        case_sensitive=True
+    )
     
     # App Settings
     APP_NAME: str = "SharedNotes Auth Service"
@@ -27,10 +33,6 @@ class Settings(BaseSettings):
     
     # Security
     BCRYPT_ROUNDS: int = 12
-    
-    class Config:
-        env_file = ".env"
-        case_sensitive = True
 
 # Global settings instance
 settings = Settings()

@@ -3,7 +3,7 @@ Service for JWT (JSON Web Tokens) management
 """
 
 import jwt
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from typing import Optional, Dict, Any
 from app.core.config import settings
 
@@ -19,7 +19,7 @@ class JWTService:
     def create_access_token(self, data: Dict[str, Any]) -> str:
         """Create a JWT access token"""
         to_encode = data.copy()
-        expire = datetime.utcnow() + timedelta(minutes=self.access_token_expire_minutes)
+        expire = datetime.now(timezone.utc) + timedelta(minutes=self.access_token_expire_minutes)
         
         # Ensure sub is a string
         if "sub" in to_encode:
@@ -27,7 +27,7 @@ class JWTService:
         
         to_encode.update({
             "exp": expire,
-            "iat": datetime.utcnow(),
+            "iat": datetime.now(timezone.utc),
             "type": "access"
         })
         
@@ -36,7 +36,7 @@ class JWTService:
     def create_refresh_token(self, data: Dict[str, Any]) -> str:
         """Create a JWT refresh token"""
         to_encode = data.copy()
-        expire = datetime.utcnow() + timedelta(days=self.refresh_token_expire_days)
+        expire = datetime.now(timezone.utc) + timedelta(days=self.refresh_token_expire_days)
         
         # Ensure sub is a string
         if "sub" in to_encode:
@@ -44,7 +44,7 @@ class JWTService:
         
         to_encode.update({
             "exp": expire,
-            "iat": datetime.utcnow(),
+            "iat": datetime.now(timezone.utc),
             "type": "refresh"
         })
         

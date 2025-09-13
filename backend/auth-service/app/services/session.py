@@ -4,7 +4,7 @@ Service for session management
 
 import uuid
 import hashlib
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from typing import Optional
 from sqlalchemy.orm import Session as DBSession
 
@@ -29,7 +29,7 @@ class SessionService:
         
         token_id = str(uuid.uuid4())
         token_hash = self._hash_token(token_value)
-        expires_at = datetime.utcnow() + timedelta(days=settings.REFRESH_TOKEN_EXPIRE_DAYS)
+        expires_at = datetime.now(timezone.utc) + timedelta(days=settings.REFRESH_TOKEN_EXPIRE_DAYS)
         
         db_token = SessionModel(
             id=token_id,
@@ -54,7 +54,7 @@ class SessionService:
         db_token = self.db.query(SessionModel).filter(
             SessionModel.token_hash == token_hash,
             SessionModel.is_active == True,
-            SessionModel.expires_at > datetime.utcnow()
+            SessionModel.expires_at > datetime.now(timezone.utc)
         ).first()
         
         return db_token
@@ -110,7 +110,7 @@ class SessionService:
         """Clean up expired refresh tokens from database"""
         
         expired_tokens = self.db.query(SessionModel).filter(
-            SessionModel.expires_at < datetime.utcnow()
+            SessionModel.expires_at < datetime.now(timezone.utc)
         ).all()
         
         count = 0
@@ -127,7 +127,7 @@ class SessionService:
         return self.db.query(SessionModel).filter(
             SessionModel.user_id == user_id,
             SessionModel.is_active == True,
-            SessionModel.expires_at > datetime.utcnow()
+            SessionModel.expires_at > datetime.now(timezone.utc)
         ).all()
     
     def _hash_token(self, token: str) -> str:

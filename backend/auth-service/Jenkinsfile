@@ -110,8 +110,8 @@ spec:
                 container('python') {
                     dir('backend/auth-service') {
                         sh '''
-                            pip install pytest pytest-cov pytest-asyncio httpx
-                            
+                            pip install -r requirements.txt
+
                             echo "Running unit tests with coverage..."
                             pytest tests/ \
                                 --cov=app \
