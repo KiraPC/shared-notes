@@ -2,7 +2,7 @@
 Pydantic schemas for note management
 """
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ConfigDict
 from typing import Optional, List
 from datetime import datetime
 from app.schemas.tag import TagResponse
@@ -21,6 +21,8 @@ class NoteUpdate(BaseModel):
 
 class NoteResponse(BaseModel):
     """Schema for note response"""
+    model_config = ConfigDict(from_attributes=True)
+    
     id: int
     title: str
     content: str
@@ -33,15 +35,14 @@ class NoteResponse(BaseModel):
     created_at: datetime
     updated_at: Optional[datetime]
 
-    class Config:
-        from_attributes = True
-
 class NoteShareCreate(BaseModel):
     """Schema for note sharing"""
     shared_with_username: str = Field(..., min_length=3, max_length=50, description="Recipient username")
 
 class NoteShareResponse(BaseModel):
     """Schema for sharing response"""
+    model_config = ConfigDict(from_attributes=True)
+    
     id: int
     note_id: int
     shared_with_user_id: int
@@ -49,9 +50,6 @@ class NoteShareResponse(BaseModel):
     shared_by_user_id: int
     shared_by_username: str
     shared_at: datetime
-
-    class Config:
-        from_attributes = True
 
 class NotesListResponse(BaseModel):
     """Schema for notes list"""

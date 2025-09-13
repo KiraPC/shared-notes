@@ -50,6 +50,8 @@ async def share_note(
         
         return NoteShareResponse.model_validate(share)
         
+    except HTTPException:
+        raise
     except ValueError as e:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -74,7 +76,6 @@ async def get_note_shares(
     shares = share_service.get_note_shares(note_id, current_user)
     
     if not shares and note_id:
-        # Check if note exists and belongs to user
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Note not found or you don't have permission to see shares"

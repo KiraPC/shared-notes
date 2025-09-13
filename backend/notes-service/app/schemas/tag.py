@@ -3,7 +3,7 @@ Pydantic schemas for Tag operations
 """
 
 from typing import Optional
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ConfigDict
 from datetime import datetime
 
 class TagBase(BaseModel):
@@ -22,13 +22,12 @@ class TagUpdate(BaseModel):
 
 class TagResponse(TagBase):
     """Schema for tag response"""
+    model_config = ConfigDict(from_attributes=True)
+    
     id: int
     user_id: int
     created_at: datetime
     updated_at: Optional[datetime] = None
-    
-    class Config:
-        from_attributes = True
 
 class TagWithUsageResponse(TagResponse):
     """Tag response with usage count"""

@@ -3,10 +3,13 @@ Configuration for Notes Service
 """
 
 from pydantic_settings import BaseSettings
+from pydantic import ConfigDict
 from typing import List
 
 class Settings(BaseSettings):
     """Application configuration"""
+    
+    model_config = ConfigDict(env_file=".env")
     
     # Database
     DATABASE_URL: str = "postgresql+psycopg://postgres:password@localhost:5432/sharednotes_notes"
@@ -30,9 +33,6 @@ class Settings(BaseSettings):
     
     # CORS
     ALLOWED_HOSTS: List[str] = ["*"]
-    
-    class Config:
-        env_file = ".env"
 
 # Global settings instance
 settings = Settings()

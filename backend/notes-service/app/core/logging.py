@@ -29,7 +29,7 @@ class CustomJsonFormatter(jsonlogger.JsonFormatter):
             log_record['ms-name'] = 'notes-service'
         
         # Add timestamp in ISO format
-        log_record['timestamp'] = datetime.utcnow().isoformat() + 'Z'
+        log_record['timestamp'] = datetime.now(datetime.UTC).isoformat() + 'Z'
         
         # Add level name
         log_record['level'] = record.levelname
